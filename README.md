@@ -18,12 +18,15 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 | File | What it is |
 |---|---|
 | `index.html`, `config.js`, `manifest.webmanifest`, icons | The app |
-| `worker.js`, `wrangler.toml` | Backend: holds the AI key, enforces free limits |
+| `worker.js`, `wrangler.toml`, `test-worker.js` | Backend: holds the AI key, enforces free limits, plus an end-to-end test |
 | `capacitor.config.json`, `package.json`, `copy-web.js`, `make-assets.js`, `patch-native.js` | Android wrapper setup |
 | `icon-*.png`, `splash.png` | Logo, icons and splash source images |
 | `privacy-policy.md` | Draft policy text for twinravensdigital.com |
 
-## 1. Deploy the backend
+## 1. Connect Gemini and deploy the backend
+
+1. **Get a key on the billing you already use.** Open Google AI Studio (aistudio.google.com), choose Get API key, and create the key inside the same Google Cloud project your other apps use. That keeps Kennari on the same bill.
+2. **Deploy the worker** (Windows PowerShell works fine):
 
 ```
 npm install
@@ -32,9 +35,17 @@ npx wrangler secret put GEMINI_API_KEY
 npm run deploy:worker
 ```
 
-Copy the `https://kennari.<your-subdomain>.workers.dev/` address it prints into `config.js`.
+Paste the key when `secret put` asks. The key lives only on the server and never ships inside the app. Copy the `https://kennari.<your-subdomain>.workers.dev/` address it prints into `config.js`.
 
-Free limits are set in `wrangler.toml`: 5 packs and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. The default model is `gemini-3.5-flash-lite` (cheapest, same Google billing as your other apps). Change `MODEL` in `wrangler.toml` to `gemini-3.5-flash` if card quality matters more than cost. Set a budget alert in Google Cloud as a second safety net.
+3. **Check that Gemini really works** before building the app:
+
+```
+npm run test:worker
+```
+
+It sends a made-up sample page to your server and prints the pack Gemini built (card counts, first card, how many cards carry a source line). If it says `generation_failed`, check that the secret is set, billing is on for that project, and `MODEL` in `wrangler.toml` is valid.
+
+Free limits are set in `wrangler.toml`: 5 packs and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. The default model is `gemini-3.5-flash-lite` (cheapest). Change `MODEL` to `gemini-3.5-flash` if card quality matters more than cost. Set a budget alert in Google Cloud as a second safety net.
 
 Honest limit: the per-install counter can be reset by reinstalling the app. The global daily cap is the real protection. Before a wide launch, add Google Play Integrity checks.
 
@@ -57,7 +68,9 @@ Then in Android Studio:
 1. Confirm the target API is 36 (Capacitor 8 should already do this; check `android/variables.gradle`).
 2. Build a signed release bundle (.aab). Keep the keystore out of git.
 
-The app is light mode only on purpose. It also has its own splash screen (logo on white) that fades out after the first screen draws.
+The app is light mode only on purpose. The splash screen is large (logo, name and tagline on white) and fades out after the first screen draws. On Android 12 and newer the system draws its own small launch icon, so `patch` makes that one blank and lets the big in-app splash take over.
+
+First launch shows a short tour for parents, with a sample pack they can open without using a free scan. It can be replayed from Settings.
 
 ## 3. Play Console checklist
 

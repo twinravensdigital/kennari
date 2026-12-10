@@ -14,6 +14,14 @@ write(path.join(res, 'values', 'colors_kennari.xml'),
 </resources>
 `);
 
+write(path.join(res, 'drawable', 'kennari_blank.xml'),
+`<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#00FFFFFF" />
+    <size android:width="48dp" android:height="48dp" />
+</shape>
+`);
+
 const styles = (extra) => `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
@@ -35,6 +43,7 @@ const styles = (extra) => `<?xml version="1.0" encoding="utf-8"?>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">@color/kennariWhite</item>
         <item name="windowSplashScreenBackground">@color/kennariWhite</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/kennari_blank</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>${extra || ''}
     </style>
 </resources>
@@ -47,6 +56,8 @@ write(path.join(res, 'values-v31', 'styles.xml'),
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowSplashScreenBackground">@color/kennariWhite</item>
         <item name="windowSplashScreenBackground">@color/kennariWhite</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/kennari_blank</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/kennari_blank</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

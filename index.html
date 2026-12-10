@@ -47,11 +47,18 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 .choice.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .task{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.task input{width:22px;height:22px;margin-top:2px;flex:none}
-#splash{position:fixed;inset:0;z-index:100;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .35s ease}
+#splash{position:fixed;inset:0;z-index:100;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .35s ease}
 #splash.out{opacity:0;pointer-events:none}
-#splash img{width:132px;height:132px}
-#splash b{font-size:30px;letter-spacing:-.02em;color:#111827}
-#splash span{font-size:14px;color:#6b7280}
+#splash img{width:min(58vw,260px);height:auto;aspect-ratio:1}
+#splash b{font-size:clamp(40px,11.5vw,58px);letter-spacing:-.02em;color:#111827;line-height:1.1}
+#splash span{font-size:clamp(17px,4.8vw,23px);color:#6b7280}
+#tour{position:fixed;inset:0;z-index:90;background:#fff;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 24px calc(22px + env(safe-area-inset-bottom))}
+#tour .sk{align-self:flex-end}
+#tour .body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
+#tour h2{font-size:27px;margin:0;letter-spacing:-.01em}
+#tour p{font-size:17px;color:var(--mute);max-width:330px;margin:0}
+#tour .ill{width:132px;height:132px;border-radius:36px;background:color-mix(in srgb,var(--brand) 10%,#fff);display:flex;align-items:center;justify-content:center}
+.dots{display:flex;gap:8px;justify-content:center;margin:6px 0 14px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--brand);width:22px;border-radius:99px}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;display:none;max-width:90%}
 .center{text-align:center}.hide{display:none!important}
 .spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite;margin:18px auto}
@@ -61,6 +68,7 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 <body>
 <div id="splash"><img src="icon-192.png" alt=""><b>Kennari</b><span>Help your child study</span></div>
 <div id="app"></div>
+<div id="tour" class="hide"></div>
 <div id="toast"></div>
 <input type="file" id="fcam" accept="image/*" capture="environment" class="hide">
 <input type="file" id="fgal" accept="image/*" multiple class="hide">
@@ -111,7 +119,7 @@ function vHome(){
   h+='<button class="btn" data-act="new" style="margin-bottom:14px">+ New study pack</button>';
   if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free pack'+(usageLeft===1?'':'s')+' left this month</div>';
   if(!st.packs.length){
-    h+='<div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flashcards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p></div>';
+    h+='<div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flashcards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
   }
   st.packs.slice().sort(function(a,b){return b.created-a.created;}).forEach(function(p){
     var m=mastery(p);
@@ -155,7 +163,7 @@ function tCoach(p){
   if((b.explainItSimply||[]).length){h+='<div class="card"><h2>Say it like this</h2>';b.explainItSimply.forEach(function(e){h+='<div style="margin:10px 0"><b>'+esc(e.concept)+'</b><div class="say">&ldquo;'+esc(e.say)+'&rdquo;</div>'+(e.example?'<div class="small mute">Example: '+esc(e.example)+'</div>':'')+'</div>';});h+='</div>';}
   if(b.howSchoolsTeachIt)h+='<div class="card"><h2>The way it may be taught now</h2><p style="margin:0">'+esc(b.howSchoolsTeachIt)+'</p></div>';
   if((b.commonMistakes||[]).length)h+='<div class="card"><h2>Mistakes kids often make</h2><ul>'+b.commonMistakes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
-  h+='<button class="btn" data-act="drill">Quiz your child out loud</button>';
+  h+='<button class="btn" data-act="drill">Quiz your child out loud</button><button class="btn sec" data-act="delpack" style="margin-top:12px">Delete this pack</button>';
   return h;
 }
 
@@ -280,6 +288,7 @@ function finishQ(good){var p=getPack(V.id),T=V.take,q=T.list[T.i];if(good)T.righ
 function vSettings(){
   var h=head('Settings','home');
   h+='<div class="card"><h2>Your data</h2><p class="small mute" style="margin-top:0">Everything is stored on this phone only. Export a backup before changing phones.</p><div class="row"><button class="btn sec" data-act="export">Export backup</button><button class="btn sec" data-act="import">Import backup</button></div></div>';
+  h+='<div class="card"><h2>Help</h2><div class="row"><button class="btn sec" data-act="replaytour">Replay the tour</button><button class="btn sec" data-act="sample">Open sample pack</button></div></div>';
   h+='<div class="card"><h2>Delete everything</h2><p class="small mute" style="margin-top:0">Removes all packs from this phone.</p><button class="btn bad" data-act="wipe">Delete all packs</button></div>';
   h+='<div class="card small mute">'+APP+' makes study material from the photos you give it. It can make mistakes. Check answers against the page, especially cards marked CHECK. Photos are sent only to build the pack and are not stored.</div>';
   return h;
@@ -374,9 +383,68 @@ document.addEventListener('change',function(e){
 });
 
 render();refreshUsage();
+/* ---------- first-run tour + sample pack ---------- */
+var TOURKEY='kennari_tour_v1';
+var IC={
+ cam:'<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+ book:'<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>',
+ talk:'<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+ cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/>'
+};
+var TOUR=[
+ {t:'Snap the pages',d:'Photograph the workbook or textbook pages your child is being tested on. Good light, whole page in view.',i:'cam'},
+ {t:'Get a plan you can teach from',d:'Kennari writes a Parent Coach in plain language, plus flashcards, a study guide and a practice quiz. Every card shows the line it came from.',i:'book'},
+ {t:'Quiz out loud',d:'You read the question, peek at the answer, then tap Got it or Missed it. Your child never needs a screen. Misses come back sooner.',i:'talk'},
+ {t:'Count down to the test',d:'Add the test date for short daily sessions. Weak spots collect in one place, with more practice on demand.',i:'cal'}
+];
+var tourI=0;
+function svg(k){return '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#4f46e5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';}
+function drawTour(){
+  var t=$('#tour'),x=TOUR[tourI],last=tourI===TOUR.length-1;
+  t.innerHTML='<button class="ib sk" data-act="tourskip">Skip</button><div class="body"><div class="ill">'+svg(x.i)+'</div><h2>'+esc(x.t)+'</h2><p>'+esc(x.d)+'</p></div>'
+   +'<div class="dots">'+TOUR.map(function(_,i){return '<i class="'+(i===tourI?'on':'')+'"></i>';}).join('')+'</div>'
+   +(last?'<button class="btn" data-act="toursample">Try a sample pack</button><button class="btn sec" data-act="tourskip" style="margin-top:10px">Start my own</button>'
+          :'<button class="btn" data-act="tournext">Next</button>'+(tourI?'<button class="btn sec" data-act="tourback" style="margin-top:10px">Back</button>':''));
+}
+function showTour(){tourI=0;drawTour();$('#tour').classList.remove('hide');}
+function closeTour(){$('#tour').classList.add('hide');try{localStorage.setItem(TOURKEY,'1');}catch(e){}}
+function makeSample(){
+  var c=[['What is the denominator?','The bottom number. It tells how many equal parts make the whole.','Think: Down = Denominator','the denominator is the bottom number',false],
+   ['What is the numerator?','The top number. It tells how many parts you have.','','',false],
+   ['1/2 + 1/4 = ?','3/4','Change 1/2 into 2/4 first','1/2 = 2/4',false],
+   ['2/3 + 1/6 = ?','5/6','Make 2/3 into 4/6','',false],
+   ['Which is bigger, 3/4 or 2/3?','3/4 (9/12 is more than 8/12)','Use a common denominator of 12','compare 3/4 and 2/3',true],
+   ['Simplify 4/8','1/2','Divide top and bottom by 4','',false]];
+  var q=[{type:'mc',q:'1/3 + 1/3 equals?',choices:['2/6','2/3','1/3','3/3'],answer:'2/3',why:'The bottoms already match, so add the tops: 1 + 1 = 2.',source:'',check:false},
+   {type:'mc',q:'Which fraction equals 1/2?',choices:['2/6','3/8','4/8','5/12'],answer:'4/8',why:'4 is half of 8, so 4/8 is the same as 1/2.',source:'',check:false},
+   {type:'short',q:'What do you call the bottom number of a fraction?',answer:'Denominator',why:'It names how many equal parts make the whole.',source:'',check:false},
+   {type:'mc',q:'2/5 + 1/5 equals?',choices:['3/10','3/5','2/5','1/5'],answer:'3/5',why:'Same bottoms, so add the tops and keep the bottom.',source:'',check:false}];
+  q.forEach(function(x,i){x.id='q'+i;x.missed=false;});
+  return {id:'sample',sample:true,created:Date.now(),title:'Sample: Adding fractions',subject:'Math',grade:'4',testDate:'',
+   notes:'This is a sample so you can look around. It did not come from your photos and did not use a free pack.',
+   brief:{whatToKnow:['Adding fractions that have the same bottom number, then different bottom numbers.','What the numerator and denominator mean.','Simplifying a fraction to its smallest form.'],
+    explainItSimply:[{concept:'Common denominator',say:'Before you add fractions, make the bottom numbers match. Then you just add the tops.',example:'1/2 + 1/4: change 1/2 into 2/4, then 2/4 + 1/4 = 3/4'},
+     {concept:'Numerator and denominator',say:'The bottom number says how many equal parts the whole is cut into. The top number says how many of those parts you have.',example:'3/4 means 3 of 4 equal parts'}],
+    commonMistakes:['Adding the tops and the bottoms together (1/2 + 1/4 = 2/6)','Changing the bottom number but forgetting to change the top'],
+    howSchoolsTeachIt:'Many classrooms use fraction bars or number lines to show why the bottom numbers have to match first.'},
+   guide:[{heading:'Key ideas',points:['The denominator is the bottom number.','The numerator is the top number.','Fractions can only be added when the bottoms match.']},
+    {heading:'Steps for adding fractions',points:['Look at the bottoms. Are they the same?','If not, find a number both bottoms go into.','Change each fraction, then add the tops.','Simplify if you can.']}],
+   cards:c.map(function(x,i){return {id:'c'+i,front:x[0],back:x[1],hint:x[2],source:x[3],check:x[4],box:0,due:0,miss:0};}),
+   quiz:q,planDone:{}};
+}
+function openSample(){var p=st.packs.filter(function(x){return x.sample;})[0];if(!p){p=makeSample();st.packs.push(p);save();}closeTour();V={name:'pack',id:p.id,tab:'coach'};render();}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');
+  if(a==='tournext'){tourI=Math.min(TOUR.length-1,tourI+1);drawTour();}
+  else if(a==='tourback'){tourI=Math.max(0,tourI-1);drawTour();}
+  else if(a==='tourskip')closeTour();
+  else if(a==='toursample'||a==='sample')openSample();
+  else if(a==='replaytour')showTour();
+  else if(a==='delpack'){if(confirm('Delete this pack? This cannot be undone.')){st.packs=st.packs.filter(function(p){return p.id!==V.id;});save();V={name:'home'};render();}}
+});
 function hideNative(){try{var P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SplashScreen;if(P)P.hide({fadeOutDuration:120});}catch(e){}}
 function hideSplash(){var sp=$('#splash');if(!sp)return;sp.classList.add('out');setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},450);}
-requestAnimationFrame(function(){requestAnimationFrame(function(){hideNative();setTimeout(hideSplash,800);});});
+requestAnimationFrame(function(){requestAnimationFrame(function(){hideNative();setTimeout(function(){hideSplash();var seen=null;try{seen=localStorage.getItem(TOURKEY);}catch(e){}if(!seen)setTimeout(showTour,350);},800);});});
 })();
 </script>
 </body>
