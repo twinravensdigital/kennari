@@ -84,14 +84,14 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--coral) 0 25%,var(--amber) 0 50%,var(--teal) 0 75%,var(--brand) 0)}
 header{margin-bottom:10px}.dots{padding-top:4px}header img{width:36px!important;height:36px!important}
 .card{box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 6px 14px rgba(80,60,20,.09)}
-.card h2{display:block;width:fit-content;max-width:100%;background:linear-gradient(transparent 58%,var(--hl,#ffe49a) 58%);padding:0 3px}
+.card h2{display:block;width:fit-content;max-width:100%;line-height:1.25;background:var(--hl,#ffe49a);padding:3px 8px;border-radius:6px;margin-left:-2px}
 .btn{box-shadow:0 3px 0 rgba(0,0,0,.22);transition:transform .08s,box-shadow .08s}.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
 .btn.sec{box-shadow:0 3px 0 rgba(120,100,50,.18)}
-.tab{border-bottom:4px solid var(--tc,var(--line))}
+.tab{border:2px solid var(--tc,var(--line))}
 .tab.on{background:var(--tc);color:var(--tt,#fff);border-color:var(--tc)}
 .pack{display:flex;align-items:center;gap:12px;border-left:8px solid var(--sc,var(--brand));box-shadow:0 5px 12px rgba(80,60,20,.09)}
 .pack .chip{flex:none;width:46px;height:46px;border-radius:13px;background:color-mix(in srgb,var(--sc) 16%,#fff);display:flex;align-items:center;justify-content:center;font-size:23px;font-style:normal}
-.pack .pt{flex:1;min-width:0}.pack .bar i{background:var(--sc)}
+.pack .pt{flex:1;min-width:0}.pack .bar{height:10px;margin-top:9px;background:color-mix(in srgb,var(--sc) 18%,#fff);border:1px solid color-mix(in srgb,var(--sc) 35%,#fff)}.pack .bar i{background:var(--sc);min-width:0}.pack .pct{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 .say{background:#fff2a6;border-radius:4px 4px 12px 4px;padding:11px 13px;margin:8px 0;transform:rotate(-.5deg);box-shadow:0 3px 7px rgba(90,70,0,.16)}
 .task input{accent-color:var(--teal)}.task input:checked+span{text-decoration:line-through;color:var(--mute)}
 .hero{text-align:center;margin:4px 0 16px}.hero img{width:116px;height:116px;border-radius:28px;box-shadow:0 8px 20px rgba(80,60,20,.18)}.hero b{display:block;font-size:22px;margin-top:10px;letter-spacing:-.01em}.hero span{color:var(--mute);font-size:15px}
@@ -108,7 +108,7 @@ header{margin-bottom:10px}.dots{padding-top:4px}header img{width:36px!important;
  box-shadow:0 8px 18px rgba(80,60,20,.12);
  background-image:linear-gradient(90deg,transparent 38px,#f0a3a3 38px,#f0a3a3 40px,transparent 40px),repeating-linear-gradient(to bottom,transparent 0,transparent 29px,#d3e5f5 29px,#d3e5f5 30px);background-size:100% 100%,100% 30px}
 .nb::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:16px;background:radial-gradient(circle at 8px 8px,var(--bg) 0 5px,#cfc5aa 5px 6.5px,transparent 7px) 0 24px/16px 64px repeat-y}
-.nbh{display:inline;margin:0;font-size:20px;line-height:30px;font-weight:800;background:linear-gradient(transparent 55%,var(--hl,#ffe49a) 55%)}
+.nbh{display:inline;margin:0;font-size:20px;line-height:30px;font-weight:800;background:linear-gradient(transparent 12%,var(--hl,#ffe49a) 12%,var(--hl,#ffe49a) 90%,transparent 90%);padding:0 6px;margin-left:-6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:4px}
 .nbw{line-height:30px;margin:0}
 .ln{position:relative;line-height:30px;font-size:16px;cursor:pointer;padding-left:14px;-webkit-tap-highlight-color:transparent}
 .ln::before{content:"";position:absolute;left:2px;top:12px;width:6px;height:6px;border-radius:50%;background:#8d98b8}
@@ -256,7 +256,7 @@ function vHome(){
   }
   st.packs.slice().sort(function(a,b){return b.created-a.created;}).forEach(function(p){
     var m=mastery(p);
-    var sc=SUBST[p.subject]||SUBST.Other;h+='<button class="pack" style="--sc:'+sc[0]+'" data-act="open" data-id="'+p.id+'"><i class="chip">'+sc[1]+'</i><div class="pt"><b>'+esc(p.title)+'</b><span>'+esc(p.subject)+' · Grade '+esc(p.grade)+(p.testDate?' · '+daysLabel(p.testDate):'')+'</span><div class="bar"><i style="width:'+m+'%"></i></div></div></button>';
+    var sc=SUBST[p.subject]||SUBST.Other;h+='<button class="pack" style="--sc:'+sc[0]+'" data-act="open" data-id="'+p.id+'"><i class="chip">'+sc[1]+'</i><div class="pt"><b>'+esc(p.title)+'</b><span>'+esc(p.subject)+' · Grade '+esc(p.grade)+(p.testDate?' · '+daysLabel(p.testDate):'')+'</span><div class="bar"><i style="width:'+m+'%"></i></div><span class="pct">'+(m?m+'% mastered':'Not started yet')+'</span></div></button>';
   });
   return h;
 }
