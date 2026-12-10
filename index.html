@@ -224,10 +224,12 @@ function kids(){return st.kids||[];}
 function kidById(id){return kids().filter(function(k){return k.id===id;})[0];}
 function curKid(){return kidById(st.activeKid)||kids()[0];}
 function migrate(){
-  if(!Array.isArray(st.kids)||!st.kids.length){st.kids=[{id:'k'+uid(),name:'My child',color:KIDCOL[0],stickers:Array.isArray(st.stickers)?st.stickers:[]}];}
+  if(!Array.isArray(st.kids))st.kids=[];
+  var real=st.packs.filter(function(p){return !p.sample;});
+  if(!st.kids.length&&real.length)st.kids=[{id:'k'+uid(),name:'My child',color:KIDCOL[0],stickers:Array.isArray(st.stickers)?st.stickers:[]}];
   delete st.stickers;
-  st.packs.forEach(function(p){if(!p.kid||!kidById(p.kid))p.kid=st.kids[0].id;});
-  if(!kidById(st.activeKid))st.activeKid=st.kids[0].id;
+  if(st.kids.length){st.packs.forEach(function(p){if(!p.kid||!kidById(p.kid))p.kid=st.kids[0].id;});}
+  if(!kidById(st.activeKid))st.activeKid=st.kids.length?st.kids[0].id:'';
 }
 function nextKidColor(){return KIDCOL[kids().length%KIDCOL.length];}
 
@@ -266,7 +268,7 @@ function finishRun(p,right,total,kind){
   var prev=p.history.filter(function(h){return h.kind===kind;}).slice(-1)[0];
   p.history.push({d:Date.now(),right:right,total:total,kind:kind});
   if(p.history.length>40)p.history=p.history.slice(-40);
-  var kd=kidById(p.kid)||curKid();kd.stickers=kd.stickers||[];
+  var kd=kidById(p.kid)||curKid()||{stickers:[]};kd.stickers=kd.stickers||[];
   var s=null;
   if(pct>=60){var left=STICKERS.filter(function(x){return kd.stickers.indexOf(x)<0;});if(left.length){s=(pct===100&&left.indexOf(STICKERS[8])>=0)?STICKERS[8]:left[Math.floor(Math.random()*left.length)];kd.stickers.push(s);}}
   if(kind==='quiz')p.lastScore={right:right,total:total};
@@ -276,7 +278,7 @@ function finishRun(p,right,total,kind){
 function reportHtml(r,p){
   var g=gradeOf(r.pct),stars=r.pct>=90?3:(r.pct>=70?2:(r.pct>=40?1:0));
   var h='<div class="report"><img class="rlogo" src="icon-192.png" alt="">'+(g[0]?'<div class="stamp">'+g[0]+'</div>':'<div class="stamp pen">Keep<br>going</div>');
-  h+='<div class="rtitle">Kennari report card</div><div class="rsub">'+esc((kidById(p.kid)||{name:''}).name)+' &middot; '+esc(p.title)+' &middot; '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'})+' &middot; '+(r.kind==='quiz'?'Practice quiz':(r.kind==='homework'?'Homework check':(r.kind==='teach'?'Teach-back':'Out-loud quiz')))+'</div>';
+  h+='<div class="rtitle">Kennari report card</div><div class="rsub">'+esc(((kidById(p.kid)||{}).name?kidById(p.kid).name+' · ':'')+p.title)+' &middot; '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'})+' &middot; '+(r.kind==='quiz'?'Practice quiz':(r.kind==='homework'?'Homework check':(r.kind==='teach'?'Teach-back':'Out-loud quiz')))+'</div>';
   h+='<div class="rstars">'+[0,1,2].map(function(i){return '<span class="'+(i<stars?'on':'')+'" style="animation-delay:'+(.3+i*.22).toFixed(2)+'s">&#9733;</span>';}).join('')+'</div>';
   h+='<div class="rscore"><b>'+r.right+'</b> of '+r.total+'<span>'+r.pct+'%</span></div><div class="rmsg">'+g[1]+'</div>';
   if(r.prevPct!=null){var d=r.pct-r.prevPct;h+='<div class="rdelta '+(d>=0?'up':'dn')+'">'+(d>0?'&#9650; Up '+d+' points since last time':(d===0?'Same as last time':'Last time: '+r.prevPct+'%. You can beat it!'))+'</div>';}
@@ -289,8 +291,8 @@ function histHtml(p){
   return '<div class="card"><h2>Progress</h2><div class="hist">'+hs.map(function(x){var pc=x.total?Math.round(x.right/x.total*100):0;return '<div class="hb"><i style="--p:'+(pc/100)+';background:'+(pc>=80?COL.teal:(pc>=60?COL.amber:COL.coral))+'"></i><span>'+pc+'</span></div>';}).join('')+'</div><div class="small mute">Last '+hs.length+' tries, newest on the right. Best score: '+best+'%. Show your child how far they have come.</div></div>';
 }
 function stickerBook(p){
-  var kd=kidById(p&&p.kid)||curKid(),own=kd.stickers||[];
-  return '<div class="card"><h2>'+esc(kd.name)+'\'s sticker book</h2><div class="small mute">Score 60% or more on a quiz to earn a sticker. '+own.length+' of '+STICKERS.length+' collected.</div><div class="stk">'+STICKERS.map(function(x,i){var g=own.indexOf(x)>=0;return '<div class="'+(g?'got':'')+'" style="--r:'+((i%5)*3-6)+'deg">'+(g?x:'?')+'</div>';}).join('')+'</div></div>';
+  var kd=kidById(p&&p.kid)||curKid()||{name:'',stickers:[]},own=kd.stickers||[];
+  return '<div class="card"><h2>'+(kd.name?esc(kd.name)+'\'s sticker book':'Sticker book')+'</h2><div class="small mute">Score 60% or more on a quiz to earn a sticker. '+own.length+' of '+STICKERS.length+' collected.</div><div class="stk">'+STICKERS.map(function(x,i){var g=own.indexOf(x)>=0;return '<div class="'+(g?'got':'')+'" style="--r:'+((i%5)*3-6)+'deg">'+(g?x:'?')+'</div>';}).join('')+'</div></div>';
 }
 function dotsHtml(T){var h='<div class="dots">';for(var i=0;i<T.list.length;i++){h+='<i class="'+(T.marks&&T.marks[i]?T.marks[i]:(i===T.i?'cur':''))+'"></i>';}return h+'</div>';}
 function head(title,back){return '<header>'+(back?'<button class="ib" data-act="'+back+'">&larr; Back</button>':(V.name==='home'?'<img src="icon-192.png" alt="" style="width:30px;height:30px;border-radius:8px">':''))+'<h1>'+esc(title)+'</h1>'+(V.name==='home'?'<button class="ib" data-act="settings">Settings</button>':'')+'</header>';}
@@ -301,8 +303,8 @@ function kidRow(){
   return h+'<button class="kid add" data-act="addkid"><i>+</i>Add child</button></div>';
 }
 function vHome(){
-  var h=head(APP)+kidRow(),mine=st.packs.filter(function(p){return p.kid===st.activeKid;});
-  h+='<button class="btn" data-act="new" style="margin-bottom:14px">+ New study pack</button>';
+  var h=head(APP)+kidRow()+(kids().length?'':'<div class="small mute" style="margin:-4px 0 14px">Start by adding your child. Add another pill for each child.</div>'),mine=st.packs.filter(function(p){return p.kid===st.activeKid;});
+  if(kids().length)h+='<button class="btn" data-act="new" style="margin-bottom:14px">+ New study pack</button>';
   if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free pack'+(usageLeft===1?'':'s')+' left this month</div>';
   if(!mine.length){
     h+='<div class="hero"><img src="icon-512.png" alt=""><b>Be the teacher tonight</b><span>Photograph the page. Teach with confidence.</span></div><div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
@@ -588,7 +590,7 @@ function vSettings(){
   var h=head('Settings','home');
   h+='<div class="card"><h2>Your data</h2><p class="small mute" style="margin-top:0">Everything is stored on this phone only. Export a backup before changing phones.</p><div class="row"><button class="btn sec" data-act="export">Export backup</button><button class="btn sec" data-act="import">Import backup</button></div></div>';
   h+='<div class="card"><h2>Children</h2><p class="small mute" style="margin-top:0">Each child has their own study packs and sticker book.</p>';
-  kids().forEach(function(k){var n=st.packs.filter(function(p){return p.kid===k.id;}).length;h+='<div class="krow"><span class="kid on" style="--kc:'+k.color+';cursor:default"><i>'+esc((k.name||'?').charAt(0).toUpperCase())+'</i>'+esc(k.name)+(n?' <small class="mute">&middot; '+n+'</small>':'')+'</span><button class="ib" data-act="renamekid" data-id="'+k.id+'">Rename</button>'+(kids().length>1?'<button class="ib" data-act="delkid" data-id="'+k.id+'">Remove</button>':'')+'</div>';});
+  kids().forEach(function(k){var n=st.packs.filter(function(p){return p.kid===k.id;}).length;h+='<div class="krow"><span class="kid on" style="--kc:'+k.color+';cursor:default"><i>'+esc((k.name||'?').charAt(0).toUpperCase())+'</i>'+esc(k.name)+(n?' <small class="mute">&middot; '+n+'</small>':'')+'</span><button class="ib" data-act="renamekid" data-id="'+k.id+'">Rename</button>'+'<button class="ib" data-act="delkid" data-id="'+k.id+'">Remove</button>'+'</div>';});
   h+='<button class="btn sec" data-act="addkid" style="margin-top:10px">+ Add child</button></div>';
   h+=voiceCard();
   h+='<div class="card"><h2>Help</h2><div class="row"><button class="btn sec" data-act="replaytour">Replay the tour</button><button class="btn sec" data-act="sample">Open sample pack</button></div></div>';
@@ -767,7 +769,7 @@ document.addEventListener('click',function(e){
   var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');
   if(a==='home'){V={name:'home'};render();refreshUsage();}
   else if(a==='settings'){V={name:'settings'};render();}
-  else if(a==='new'){V={name:'new'};render();}
+  else if(a==='new'){if(!kids().length){toast('Add your child first.');return;}V={name:'new'};render();}
   else if(a==='cam')syncDraftFields(),$('#fcam').click();
   else if(a==='gal')syncDraftFields(),$('#fgal').click();
   else if(a==='rmpage'){syncDraftFields();draft.pages.splice(+b.getAttribute('data-i'),1);render();}
