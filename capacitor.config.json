@@ -2,14 +2,14 @@
   "appId": "com.twinravensdigital.kennari",
   "appName": "Kennari",
   "webDir": "www",
-  "backgroundColor": "#ffffff",
+  "backgroundColor": "#eceef2",
   "server": { "androidScheme": "https" },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 1500,
       "launchAutoHide": true,
       "launchFadeOutDuration": 120,
-      "backgroundColor": "#ffffff",
+      "backgroundColor": "#eceef2",
       "showSpinner": false
     }
   }

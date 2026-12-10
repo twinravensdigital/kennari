@@ -10,7 +10,7 @@ const write = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true });
 write(path.join(res, 'values', 'colors_kennari.xml'),
 `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="kennariWhite">#FFFFFF</color>
+    <color name="kennariWhite">#ECEEF2</color>
 </resources>
 `);
 
