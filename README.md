@@ -27,7 +27,7 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 
 1. **Get a key on the billing you already use.** Open Google AI Studio (aistudio.google.com), choose Get API key, and create the key inside the same Google Cloud project your other apps use. That keeps Kennari on the same bill.
 2. **Put these files in a new GitHub repo** (upload them to the repo root, like your other apps).
-3. **Connect the repo to Cloudflare.** In the Cloudflare dashboard go to Workers & Pages, create a new application, and import the GitHub repo. Keep the defaults. `wrangler.toml` already sets the worker name (`kennari`) and the storage it needs, so Cloudflare deploys it for you every time you push.
+3. **Connect the repo to Cloudflare.** Open the worker in the Cloudflare dashboard, go to Settings, then Builds, and connect the GitHub repo (or import the repo when you create the worker). Keep the defaults. `wrangler.toml` already sets the worker name (`kennari`) and the storage it needs, so Cloudflare deploys it for you every time you push.
 4. **Add the key as a secret.** Open the worker, then Settings, then Variables and Secrets. Add a **Secret** named `GEMINI_API_KEY`, paste the key, and deploy. The key lives only on the server and never ships inside the app.
 5. **Check it.** Open `https://kennari.<your-subdomain>.workers.dev/health` in a browser. You should see `"ok":true` and `"keySet":true`. If `keySet` is false, the secret was not saved or the worker was not redeployed.
 6. **Put that address in `config.js`** and commit. The first real scan in the app is the final test. Prefer the command line? `npm run test:worker` does the same check and also sends a made-up sample page through Gemini.
