@@ -23,27 +23,16 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 | `icon-*.png`, `splash.png` | Logo, icons and splash source images |
 | `privacy-policy.md` | Draft policy text for twinravensdigital.com |
 
-## 1. Connect Gemini and deploy the backend
+## 1. Connect Gemini and deploy the backend (no command line)
 
 1. **Get a key on the billing you already use.** Open Google AI Studio (aistudio.google.com), choose Get API key, and create the key inside the same Google Cloud project your other apps use. That keeps Kennari on the same bill.
-2. **Deploy the worker** (Windows PowerShell works fine):
+2. **Put these files in a new GitHub repo** (upload them to the repo root, like your other apps).
+3. **Connect the repo to Cloudflare.** In the Cloudflare dashboard go to Workers & Pages, create a new application, and import the GitHub repo. Keep the defaults. `wrangler.toml` already sets the worker name (`kennari`) and the storage it needs, so Cloudflare deploys it for you every time you push.
+4. **Add the key as a secret.** Open the worker, then Settings, then Variables and Secrets. Add a **Secret** named `GEMINI_API_KEY`, paste the key, and deploy. The key lives only on the server and never ships inside the app.
+5. **Check it.** Open `https://kennari.<your-subdomain>.workers.dev/health` in a browser. You should see `"ok":true` and `"keySet":true`. If `keySet` is false, the secret was not saved or the worker was not redeployed.
+6. **Put that address in `config.js`** and commit. The first real scan in the app is the final test. Prefer the command line? `npm run test:worker` does the same check and also sends a made-up sample page through Gemini.
 
-```
-npm install
-npx wrangler login
-npx wrangler secret put GEMINI_API_KEY
-npm run deploy:worker
-```
-
-Paste the key when `secret put` asks. The key lives only on the server and never ships inside the app. Copy the `https://kennari.<your-subdomain>.workers.dev/` address it prints into `config.js`.
-
-3. **Check that Gemini really works** before building the app:
-
-```
-npm run test:worker
-```
-
-It sends a made-up sample page to your server and prints the pack Gemini built (card counts, first card, how many cards carry a source line). If it says `generation_failed`, check that the secret is set, billing is on for that project, and `MODEL` in `wrangler.toml` is valid.
+If a scan fails with `generation_failed`, check that billing is on for the Google project that owns the key and that `MODEL` in `wrangler.toml` is valid.
 
 Free limits are set in `wrangler.toml`: 5 packs and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. The default model is `gemini-3.5-flash-lite` (cheapest). Change `MODEL` to `gemini-3.5-flash` if card quality matters more than cost. Set a budget alert in Google Cloud as a second safety net.
 
