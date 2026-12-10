@@ -5,6 +5,8 @@
   "description": "Kennari: turn workbook pages into study help for parents and kids.",
   "scripts": {
     "web": "node copy-web.js",
+    "icons": "node make-assets.js && npx @capacitor/assets generate --android",
+    "patch": "node patch-native.js",
     "sync": "node copy-web.js && npx cap sync android",
     "open": "npx cap open android",
     "deploy:worker": "npx wrangler deploy"
@@ -12,9 +14,11 @@
   "dependencies": {
     "@capacitor/android": "^8.0.0",
     "@capacitor/cli": "^8.0.0",
-    "@capacitor/core": "^8.0.0"
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/splash-screen": "^8.0.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
     "wrangler": "^4.0.0"
   }
 }

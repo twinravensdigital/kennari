@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kennari</title>
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light only">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>
-:root{--bg:#f6f7fb;--card:#fff;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--brand:#4f46e5;--brand-ink:#fff;--good:#16a34a;--bad:#dc2626;--warn:#b45309;--warn-bg:#fef3c7}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1220;--card:#181c2f;--ink:#eef0ff;--mute:#9aa3c0;--line:#2a3050;--brand:#818cf8;--brand-ink:#0f1220;--good:#4ade80;--bad:#f87171;--warn:#fcd34d;--warn-bg:#3a2c08}}
-*{box-sizing:border-box}html,body{margin:0}
+:root{color-scheme:light;--bg:#f6f7fb;--card:#fff;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--brand:#4f46e5;--brand-ink:#fff;--good:#16a34a;--bad:#dc2626;--warn:#b45309;--warn-bg:#fef3c7}
+*{box-sizing:border-box}html,body{margin:0}html{background:var(--bg);min-height:100%}body{min-height:100vh}
 body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 #app{max-width:640px;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom))}
@@ -47,6 +47,11 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 .choice.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .task{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.task input{width:22px;height:22px;margin-top:2px;flex:none}
+#splash{position:fixed;inset:0;z-index:100;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .35s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{width:132px;height:132px}
+#splash b{font-size:30px;letter-spacing:-.02em;color:#111827}
+#splash span{font-size:14px;color:#6b7280}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;display:none;max-width:90%}
 .center{text-align:center}.hide{display:none!important}
 .spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite;margin:18px auto}
@@ -54,6 +59,7 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 </style>
 </head>
 <body>
+<div id="splash"><img src="icon-192.png" alt=""><b>Kennari</b><span>Help your child study</span></div>
 <div id="app"></div>
 <div id="toast"></div>
 <input type="file" id="fcam" accept="image/*" capture="environment" class="hide">
@@ -98,7 +104,7 @@ function render(){
   else if(V.name==='settings')h=vSettings();
   a.innerHTML=h;window.scrollTo(0,0);
 }
-function head(title,back){return '<header>'+(back?'<button class="ib" data-act="'+back+'">&larr; Back</button>':'')+'<h1>'+esc(title)+'</h1>'+(V.name==='home'?'<button class="ib" data-act="settings">Settings</button>':'')+'</header>';}
+function head(title,back){return '<header>'+(back?'<button class="ib" data-act="'+back+'">&larr; Back</button>':(V.name==='home'?'<img src="icon-192.png" alt="" style="width:30px;height:30px;border-radius:8px">':''))+'<h1>'+esc(title)+'</h1>'+(V.name==='home'?'<button class="ib" data-act="settings">Settings</button>':'')+'</header>';}
 
 function vHome(){
   var h=head(APP);
@@ -368,6 +374,9 @@ document.addEventListener('change',function(e){
 });
 
 render();refreshUsage();
+function hideNative(){try{var P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SplashScreen;if(P)P.hide({fadeOutDuration:120});}catch(e){}}
+function hideSplash(){var sp=$('#splash');if(!sp)return;sp.classList.add('out');setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},450);}
+requestAnimationFrame(function(){requestAnimationFrame(function(){hideNative();setTimeout(hideSplash,800);});});
 })();
 </script>
 </body>

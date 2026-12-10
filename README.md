@@ -19,7 +19,8 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 |---|---|
 | `index.html`, `config.js`, `manifest.webmanifest`, icons | The app |
 | `worker.js`, `wrangler.toml` | Backend: holds the AI key, enforces free limits |
-| `capacitor.config.json`, `package.json`, `copy-web.js` | Android wrapper setup |
+| `capacitor.config.json`, `package.json`, `copy-web.js`, `make-assets.js`, `patch-native.js` | Android wrapper setup |
+| `icon-*.png`, `splash.png` | Logo, icons and splash source images |
 | `privacy-policy.md` | Draft policy text for twinravensdigital.com |
 
 ## 1. Deploy the backend
@@ -43,17 +44,20 @@ Honest limit: the per-install counter can be reset by reinstalling the app. The 
 npm install
 npm run web
 npx cap add android
+npm run patch
+npm run icons
 npm run sync
 npm run open
 ```
 
+What those do: `patch` makes the launch screen white and forces light mode, so there is no dark or black flash when the app opens (same fix as deild), and adds the CAMERA permission so "Take photo" works. `icons` turns the logo files in this folder into the Android launcher icons and splash images. `sync` copies the web files into the app.
+
 Then in Android Studio:
 
-1. In `android/app/src/main/AndroidManifest.xml`, add `<uses-permission android:name="android.permission.CAMERA" />` above `<application>`. Without it, "Take photo" will not open the camera.
-2. Target API 36 (Capacitor 8 defaults should already do this; confirm in `android/variables.gradle`).
-3. Reuse the splash-screen fix you used for deild so there is no black flash on launch.
-4. Generate icons with `npx @capacitor/assets generate --android` using `icon-512.png`, or replace the mipmap icons by hand.
-5. Build a signed release bundle (.aab). Keep the keystore out of git.
+1. Confirm the target API is 36 (Capacitor 8 should already do this; check `android/variables.gradle`).
+2. Build a signed release bundle (.aab). Keep the keystore out of git.
+
+The app is light mode only on purpose. It also has its own splash screen (logo on white) that fades out after the first screen draws.
 
 ## 3. Play Console checklist
 
