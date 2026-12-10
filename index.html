@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kennari</title>
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--brand:#4f46e5;--brand-ink:#fff;--good:#16a34a;--bad:#dc2626;--warn:#b45309;--warn-bg:#fef3c7}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1220;--card:#181c2f;--ink:#eef0ff;--mute:#9aa3c0;--line:#2a3050;--brand:#818cf8;--brand-ink:#0f1220;--good:#4ade80;--bad:#f87171;--warn:#fcd34d;--warn-bg:#3a2c08}}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{max-width:640px;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 0 10px;position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:20px;margin:0;flex:1;letter-spacing:-.01em}
+.ib{border:0;background:transparent;color:var(--mute);font-weight:600;padding:8px 10px;border-radius:10px;min-height:44px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 12px}
+.card h2{font-size:16px;margin:0 0 8px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.btn{display:block;width:100%;border:0;background:var(--brand);color:var(--brand-ink);padding:13px 16px;border-radius:14px;font-weight:700;min-height:48px;text-align:center;cursor:pointer}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.good{background:var(--good);color:#fff}.btn.bad{background:var(--bad);color:#fff}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px}.row>*{flex:1}
+label{display:block;font-size:12px;font-weight:700;color:var(--mute);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+input[type=text],input[type=date],select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);min-height:46px}
+.pack{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 10px;cursor:pointer}
+.pack b{display:block;font-size:16px}.pack span{font-size:13px;color:var(--mute)}
+.bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--good)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;position:sticky;top:calc(62px + env(safe-area-inset-top));background:var(--bg);z-index:4}
+.tab{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.tab.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs div{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs button{position:absolute;top:2px;right:2px;border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;padding:0}
+.big{font-size:24px;font-weight:700;line-height:1.3;margin:6px 0}
+.src{font-size:12px;color:var(--mute);border-left:3px solid var(--line);padding-left:8px;margin-top:10px}
+.chk{display:inline-block;font-size:11px;font-weight:800;color:var(--warn);background:var(--warn-bg);border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:middle}
+.say{background:var(--bg);border-radius:12px;padding:10px 12px;margin:6px 0}
+ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
+.choice{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;margin:8px 0;cursor:pointer}
+.choice.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--card))}
+.choice.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}
+.warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.task{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.task input{width:22px;height:22px;margin-top:2px;flex:none}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;display:none;max-width:90%}
+.center{text-align:center}.hide{display:none!important}
+.spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite;margin:18px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<input type="file" id="fcam" accept="image/*" capture="environment" class="hide">
+<input type="file" id="fgal" accept="image/*" multiple class="hide">
+<input type="file" id="fimp" accept="application/json,.json" class="hide">
+<script src="config.js"></script>
+<script>
+(function(){
+'use strict';
+var APP='Kennari';
+var API=String(window.KENNARI_API||'').replace(/\/*$/,'/');
+var KEY='kennari_v1',IDK='kennari_install';
+var $=function(s,r){return (r||document).querySelector(s);};
+var DAY=86400000;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function toast(m){var t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none';},3200);}
+
+/* ---------- storage (phone only) ---------- */
+var st=load();
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.packs))return v;}catch(e){}return {packs:[]};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));return true;}catch(e){toast('Storage is full. Export or delete an old pack.');return false;}}
+function installId(){var v=null;try{v=localStorage.getItem(IDK);}catch(e){}if(!v||v.length<8){v=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():uid()+uid()+uid();try{localStorage.setItem(IDK,v);}catch(e){}}return v;}
+function getPack(id){return st.packs.filter(function(p){return p.id===id;})[0];}
+
+/* ---------- state ---------- */
+var V={name:'home'};            // current view
+var draft={subject:'Math',grade:'4',note:'',date:'',pages:[]};
+var usageLeft=null;
+var SUBJECTS=['Math','Reading','English / Grammar','Science','Social Studies','Spelling','Vocabulary','Foreign language','Other'];
+var GRADES=['K','1','2','3','4','5','6','7','8','9','10','11','12'];
+
+/* ---------- views ---------- */
+function render(){
+  var a=$('#app'),h='';
+  if(V.name==='home')h=vHome();
+  else if(V.name==='new')h=vNew();
+  else if(V.name==='busy')h=vBusy();
+  else if(V.name==='pack')h=vPack();
+  else if(V.name==='drill')h=vDrill();
+  else if(V.name==='take')h=vTake();
+  else if(V.name==='settings')h=vSettings();
+  a.innerHTML=h;window.scrollTo(0,0);
+}
+function head(title,back){return '<header>'+(back?'<button class="ib" data-act="'+back+'">&larr; Back</button>':'')+'<h1>'+esc(title)+'</h1>'+(V.name==='home'?'<button class="ib" data-act="settings">Settings</button>':'')+'</header>';}
+
+function vHome(){
+  var h=head(APP);
+  h+='<button class="btn" data-act="new" style="margin-bottom:14px">+ New study pack</button>';
+  if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free pack'+(usageLeft===1?'':'s')+' left this month</div>';
+  if(!st.packs.length){
+    h+='<div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flashcards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p></div>';
+  }
+  st.packs.slice().sort(function(a,b){return b.created-a.created;}).forEach(function(p){
+    var m=mastery(p);
+    h+='<button class="pack" data-act="open" data-id="'+p.id+'"><b>'+esc(p.title)+'</b><span>'+esc(p.subject)+' · Grade '+esc(p.grade)+(p.testDate?' · '+daysLabel(p.testDate):'')+'</span><div class="bar"><i style="width:'+m+'%"></i></div></button>';
+  });
+  return h;
+}
+
+function vNew(){
+  var h=head('New study pack','home');
+  h+='<div class="card"><label style="margin-top:0">Subject</label><select id="dsub">'+SUBJECTS.map(function(s){return '<option'+(s===draft.subject?' selected':'')+'>'+esc(s)+'</option>';}).join('')+'</select>';
+  h+='<label>Grade</label><select id="dgr">'+GRADES.map(function(g){return '<option'+(g===draft.grade?' selected':'')+'>'+g+'</option>';}).join('')+'</select>';
+  h+='<label>Test date (optional)</label><input type="date" id="ddt" value="'+esc(draft.date)+'">';
+  h+='<label>What is the test on? (optional)</label><input type="text" id="dnt" maxlength="120" placeholder="e.g. fractions, chapter 5" value="'+esc(draft.note)+'"></div>';
+  h+='<div class="card"><h2>Pages</h2><div class="small mute">Add up to 6 pages. Good light, whole page in view.</div>';
+  h+='<div class="row" style="margin-top:10px"><button class="btn sec" data-act="cam">Take photo</button><button class="btn sec" data-act="gal">From gallery</button></div>';
+  h+='<div class="thumbs">'+draft.pages.map(function(p,i){return '<div><img alt="" src="'+p+'"><button data-act="rmpage" data-i="'+i+'" aria-label="Remove page">&times;</button></div>';}).join('')+'</div></div>';
+  h+='<button class="btn" data-act="build"'+(draft.pages.length?'':' disabled')+'>Build study pack</button>';
+  h+='<p class="small mute center">Photos are sent only to make the pack and are not saved.</p>';
+  return h;
+}
+function vBusy(){return head('Building…')+'<div class="card center"><div class="spin"></div><b>Reading the pages</b><p class="small mute">This takes about 20 to 40 seconds. Keep the app open.</p></div>';}
+
+function mastery(p){var c=p.cards||[];if(!c.length)return 0;var s=0;c.forEach(function(x){s+=Math.min(3,x.box||0);});return Math.round(s/(c.length*3)*100);}
+function daysLabel(d){var n=Math.ceil((new Date(d+'T00:00:00')-startOfToday())/DAY);if(n<0)return 'test passed';if(n===0)return 'test today';if(n===1)return 'test tomorrow';return 'test in '+n+' days';}
+function startOfToday(){var d=new Date();d.setHours(0,0,0,0);return d;}
+
+var TABS=[['coach','Parent Coach'],['cards','Cards'],['guide','Study guide'],['quiz','Quiz'],['plan','Test plan'],['weak','Weak spots']];
+function vPack(){
+  var p=getPack(V.id);if(!p){V={name:'home'};return vHome();}
+  var h=head(p.title,'home');
+  h+='<div class="tabs">'+TABS.map(function(t){return '<button class="tab'+(V.tab===t[0]?' on':'')+'" data-act="tab" data-t="'+t[0]+'">'+t[1]+(t[0]==='weak'&&weakList(p).length?' ('+weakList(p).length+')':'')+'</button>';}).join('')+'</div>';
+  if(p.notes&&V.tab==='coach')h+='<div class="warn">'+esc(p.notes)+'</div>';
+  if(V.tab==='coach')h+=tCoach(p);else if(V.tab==='cards')h+=tCards(p);else if(V.tab==='guide')h+=tGuide(p);
+  else if(V.tab==='quiz')h+=tQuiz(p);else if(V.tab==='plan')h+=tPlan(p);else h+=tWeak(p);
+  return h;
+}
+
+function tCoach(p){
+  var b=p.brief||{},h='<div class="card"><h2>What the test likely covers</h2><ul>'+(b.whatToKnow||[]).map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
+  if((b.explainItSimply||[]).length){h+='<div class="card"><h2>Say it like this</h2>';b.explainItSimply.forEach(function(e){h+='<div style="margin:10px 0"><b>'+esc(e.concept)+'</b><div class="say">&ldquo;'+esc(e.say)+'&rdquo;</div>'+(e.example?'<div class="small mute">Example: '+esc(e.example)+'</div>':'')+'</div>';});h+='</div>';}
+  if(b.howSchoolsTeachIt)h+='<div class="card"><h2>The way it may be taught now</h2><p style="margin:0">'+esc(b.howSchoolsTeachIt)+'</p></div>';
+  if((b.commonMistakes||[]).length)h+='<div class="card"><h2>Mistakes kids often make</h2><ul>'+b.commonMistakes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
+  h+='<button class="btn" data-act="drill">Quiz your child out loud</button>';
+  return h;
+}
+
+function tCards(p){
+  var h='<button class="btn" data-act="drill" style="margin-bottom:12px">Quiz your child out loud</button>';
+  (p.cards||[]).forEach(function(c){
+    h+='<div class="card"><div class="small mute">'+(c.miss?'Missed '+c.miss+'x':'')+(c.check?'<span class="chk">CHECK THIS</span>':'')+'</div><div><b>'+esc(c.front)+'</b></div><div style="margin-top:6px">'+esc(c.back)+'</div>'+(c.hint?'<div class="small mute" style="margin-top:6px">Hint: '+esc(c.hint)+'</div>':'')+(c.source?'<div class="src">From the page: &ldquo;'+esc(c.source)+'&rdquo;</div>':'')+'<div class="row" style="margin-top:10px"><button class="btn sec" data-act="editcard" data-id="'+c.id+'">Edit</button><button class="btn sec" data-act="delcard" data-id="'+c.id+'">Delete</button></div></div>';
+  });
+  return h;
+}
+
+function tGuide(p){
+  var h='';
+  (p.guide||[]).forEach(function(s){h+='<div class="card"><h2>'+esc(s.heading)+'</h2><ul>'+s.points.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';});
+  return h||'<div class="card mute">No study guide sections were found on those pages.</div>';
+}
+
+function tQuiz(p){
+  var n=(p.quiz||[]).length;
+  var h='<div class="card"><h2>Practice quiz</h2><p class="mute" style="margin-top:0">'+n+' question'+(n===1?'':'s')+'. Your child taps answers; missed ones go to Weak spots.</p><button class="btn" data-act="take"'+(n?'':' disabled')+'>Start quiz</button></div>';
+  if(p.lastScore)h+='<div class="card"><b>Last score:</b> '+p.lastScore.right+' of '+p.lastScore.total+'</div>';
+  return h;
+}
+
+function makePlan(p){
+  if(!p.testDate)return null;
+  var left=Math.round((new Date(p.testDate+'T00:00:00')-startOfToday())/DAY);
+  if(left<0)return [];
+  var days=[];var span=Math.min(left,13);
+  for(var i=0;i<=span;i++){
+    var date=new Date(startOfToday().getTime()+i*DAY);var rest=left-i,t=[];
+    if(rest===0)t=['Look over weak spots for 5 minutes','Relax. Good luck!'];
+    else if(rest===1&&i>0)t=['Quiz out loud on weak spots (10 min)','Skim the study guide','Early bedtime'];
+    else if(i===0)t=['Read the Parent Coach (5 min)','Go through the flashcards once (10 min)'];
+    else if(i%2===0)t=['Take the practice quiz (10 min)'];
+    else t=['Quiz out loud on cards that are due (10 min)'];
+    days.push({date:date,tasks:t});
+  }
+  return days;
+}
+function tPlan(p){
+  var h='<div class="card"><label style="margin-top:0">Test date</label><input type="date" id="pdt" value="'+esc(p.testDate||'')+'"></div>';
+  var plan=makePlan(p);
+  if(plan===null)return h+'<div class="card mute">Pick the test date and Kennari will lay out short daily sessions.</div>';
+  if(!plan.length)return h+'<div class="card mute">That date has passed.</div>';
+  p.planDone=p.planDone||{};
+  plan.forEach(function(d,i){
+    h+='<div class="card"><b>'+d.date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})+(i===0?' (today)':'')+'</b>';
+    d.tasks.forEach(function(t,j){var k=d.date.toISOString().slice(0,10)+'-'+j;h+='<label class="task" style="text-transform:none;font-size:15px;color:var(--ink);margin:0;letter-spacing:0;font-weight:400"><input type="checkbox" data-act="planck" data-k="'+k+'"'+(p.planDone[k]?' checked':'')+'><span>'+esc(t)+'</span></label>';});
+    h+='</div>';
+  });
+  return h;
+}
+
+function weakList(p){
+  var w=[];(p.cards||[]).forEach(function(c){if((c.miss||0)>0&&(c.box||0)<2)w.push({type:'card',id:c.id,q:c.front,a:c.back,hint:c.hint});});
+  (p.quiz||[]).forEach(function(q){if(q.missed)w.push({type:'quiz',id:q.id,q:q.q,a:q.answer,hint:q.why});});
+  return w;
+}
+function tWeak(p){
+  var w=weakList(p);
+  if(!w.length)return '<div class="card mute">Nothing here yet. Anything your child misses in the out-loud quiz or practice quiz will collect here.</div>';
+  var h='<button class="btn" data-act="more" style="margin-bottom:12px">Make more practice like these</button>';
+  w.forEach(function(x){h+='<div class="card"><b>'+esc(x.q)+'</b><div style="margin-top:6px">'+esc(x.a)+'</div>'+(x.hint?'<div class="small mute" style="margin-top:6px">'+esc(x.hint)+'</div>':'')+'</div>';});
+  h+='<button class="btn sec" data-act="drillweak">Quiz out loud on weak spots only</button>';
+  return h;
+}
+
+/* ---------- parent-led quiz (child answers out loud, parent sees the answer) ---------- */
+function vDrill(){
+  var p=getPack(V.id),D=V.drill;
+  if(!p||!D)return vHome();
+  if(D.i>=D.ids.length){
+    return head('Done','pack')+'<div class="card center"><div class="big">'+D.right+' of '+D.ids.length+'</div><p class="mute">Cards they missed come back sooner next time and are listed under Weak spots.</p><button class="btn" data-act="pack">Back to the pack</button></div>';
+  }
+  var c=(p.cards||[]).filter(function(x){return x.id===D.ids[D.i];})[0];
+  var h=head('Question '+(D.i+1)+' of '+D.ids.length,'pack');
+  h+='<div class="card center"><div class="small mute">Read this to your child</div><div class="big">'+esc(c.front)+'</div><button class="ib" data-act="speak" data-t="'+esc(c.front)+'">&#128266; Read aloud</button></div>';
+  if(!D.show){h+='<button class="btn" data-act="reveal">Show me the answer</button>';}
+  else{
+    h+='<div class="card"><div class="small mute">Answer (for you)</div><div class="big" style="font-size:20px">'+esc(c.back)+'</div>'+(c.hint?'<div class="small mute">If they are stuck: '+esc(c.hint)+'</div>':'')+(c.source?'<div class="src">From the page: &ldquo;'+esc(c.source)+'&rdquo;</div>':'')+(c.check?'<div class="warn" style="margin-top:10px">Kennari was not sure about this one. Check it against the page.</div>':'')+'</div>';
+    h+='<div class="row"><button class="btn bad" data-act="miss">They missed it</button><button class="btn good" data-act="got">They got it</button></div>';
+  }
+  return h;
+}
+function startDrill(p,only){
+  var now=Date.now(),cards=(p.cards||[]).slice();
+  if(only){var wk={};weakList(p).forEach(function(x){if(x.type==='card')wk[x.id]=1;});cards=cards.filter(function(c){return wk[c.id];});}
+  else{var due=cards.filter(function(c){return (c.due||0)<=now;});if(due.length)cards=due;}
+  if(!cards.length){toast(only?'No weak cards yet.':'No cards.');return;}
+  cards.sort(function(a,b){return (b.miss||0)-(a.miss||0)||(a.box||0)-(b.box||0);});
+  V={name:'drill',id:p.id,tab:'cards',drill:{ids:cards.slice(0,15).map(function(c){return c.id;}),i:0,right:0,show:false}};render();
+}
+var GAP=[0,1,2,4];
+function grade(good){
+  var p=getPack(V.id),D=V.drill,c=(p.cards||[]).filter(function(x){return x.id===D.ids[D.i];})[0];
+  if(good){c.box=Math.min(3,(c.box||0)+1);c.due=Date.now()+GAP[c.box]*DAY;D.right++;}
+  else{c.box=0;c.miss=(c.miss||0)+1;c.due=Date.now();}
+  D.i++;D.show=false;save();render();
+}
+
+/* ---------- on-screen practice quiz (child taps) ---------- */
+function vTake(){
+  var p=getPack(V.id),T=V.take;if(!p||!T)return vHome();
+  if(T.i>=T.list.length){
+    p.lastScore={right:T.right,total:T.list.length};save();
+    return head('Quiz done','pack')+'<div class="card center"><div class="big">'+T.right+' of '+T.list.length+'</div><p class="mute">Missed questions are saved under Weak spots.</p><button class="btn" data-act="pack">Back to the pack</button></div>';
+  }
+  var q=T.list[T.i],h=head('Question '+(T.i+1)+' of '+T.list.length,'pack');
+  h+='<div class="card"><div class="big" style="font-size:20px">'+esc(q.q)+(q.check?'<span class="chk">CHECK</span>':'')+'</div>';
+  if(q.type==='mc'){
+    q.choices.forEach(function(c,i){var cls='choice';if(T.pick!=null){if(c===q.answer)cls+=' ok';else if(i===T.pick)cls+=' no';}h+='<button class="'+cls+'" data-act="pick" data-i="'+i+'"'+(T.pick!=null?' disabled':'')+'>'+esc(c)+'</button>';});
+  }else if(T.pick==null){h+='<p class="mute small">Have your child say or write the answer, then reveal it.</p><button class="btn sec" data-act="pickshort">Show answer</button>';}
+  else{h+='<div class="say"><b>'+esc(q.answer)+'</b></div><div class="row"><button class="btn bad" data-act="shortmiss">Missed</button><button class="btn good" data-act="shortgot">Got it</button></div>';}
+  if(T.pick!=null&&q.type==='mc'){h+='<div class="say">'+(T.pick>=0&&q.choices[T.pick]===q.answer?'<b style="color:var(--good)">Correct.</b> ':'<b style="color:var(--bad)">Not quite.</b> Answer: '+esc(q.answer)+'. ')+esc(q.why)+'</div>'+(q.source?'<div class="src">From the page: &ldquo;'+esc(q.source)+'&rdquo;</div>':'')+'<button class="btn" data-act="nextq" style="margin-top:10px">Next</button>';}
+  else if(T.pick!=null&&q.why){h+='<div class="say">'+esc(q.why)+'</div>';}
+  h+='</div>';return h;
+}
+function finishQ(good){var p=getPack(V.id),T=V.take,q=T.list[T.i];if(good)T.right++;q.missed=!good;
+  var real=(p.quiz||[]).filter(function(x){return x.id===q.id;})[0];if(real)real.missed=!good;T.i++;T.pick=null;save();render();}
+
+function vSettings(){
+  var h=head('Settings','home');
+  h+='<div class="card"><h2>Your data</h2><p class="small mute" style="margin-top:0">Everything is stored on this phone only. Export a backup before changing phones.</p><div class="row"><button class="btn sec" data-act="export">Export backup</button><button class="btn sec" data-act="import">Import backup</button></div></div>';
+  h+='<div class="card"><h2>Delete everything</h2><p class="small mute" style="margin-top:0">Removes all packs from this phone.</p><button class="btn bad" data-act="wipe">Delete all packs</button></div>';
+  h+='<div class="card small mute">'+APP+' makes study material from the photos you give it. It can make mistakes. Check answers against the page, especially cards marked CHECK. Photos are sent only to build the pack and are not stored.</div>';
+  return h;
+}
+
+/* ---------- photos ---------- */
+function shrink(file,max){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.8));};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('bad image'));};im.src=u;});}
+async function addFiles(files){
+  for(var i=0;i<files.length;i++){
+    if(draft.pages.length>=6){toast('Six pages is the maximum.');break;}
+    try{draft.pages.push(await shrink(files[i],1600));}catch(e){toast('Could not read one of those photos.');}
+  }
+  syncDraftFields();render();
+}
+function syncDraftFields(){var a=$('#dsub'),b=$('#dgr'),c=$('#ddt'),d=$('#dnt');if(a)draft.subject=a.value;if(b)draft.grade=b.value;if(c)draft.date=c.value;if(d)draft.note=d.value;}
+
+/* ---------- network ---------- */
+async function post(path,body){
+  var r,j;
+  try{r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}catch(e){throw new Error('No connection. Check your internet and try again.');}
+  try{j=await r.json();}catch(e){j={};}
+  if(!r.ok)throw new Error(j.message||'Something went wrong. Try again.');
+  return j;
+}
+async function refreshUsage(){if(!window.KENNARI_API||/yourname/.test(API))return;try{var r=await fetch(API+'usage?installId='+encodeURIComponent(installId()));var j=await r.json();if(typeof j.packsLeft==='number'){usageLeft=j.packsLeft;if(V.name==='home')render();}}catch(e){}}
+
+async function build(){
+  syncDraftFields();
+  if(/yourname/.test(API)||!window.KENNARI_API){toast('Set your server address in config.js first.');return;}
+  V={name:'busy'};render();
+  try{
+    var j=await post('generate',{installId:installId(),subject:draft.subject,grade:draft.grade,note:draft.note,images:draft.pages.map(function(d){return d.split(',')[1];})});
+    var raw=j.pack,id=uid();
+    var pack={id:id,created:Date.now(),title:raw.title,subject:draft.subject,grade:draft.grade,testDate:draft.date||'',notes:raw.notes||'',brief:raw.parentBrief,guide:raw.studyGuide,
+      cards:raw.flashcards.map(function(c,i){return {id:'c'+i,front:c.front,back:c.back,hint:c.hint,source:c.source,check:!!c.check,box:0,due:0,miss:0};}),
+      quiz:raw.quiz.map(function(q,i){q.id='q'+i;q.missed=false;return q;}),planDone:{}};
+    st.packs.push(pack);save();
+    if(typeof j.left==='number')usageLeft=j.left;
+    draft={subject:draft.subject,grade:draft.grade,note:'',date:'',pages:[]};
+    V={name:'pack',id:id,tab:'coach'};render();
+  }catch(e){toast(e.message);V={name:'new'};render();refreshUsage();}
+}
+
+async function more(){
+  var p=getPack(V.id),w=weakList(p).map(function(x){return x.q+' (answer: '+x.a+')';});
+  if(!w.length)return;toast('Making practice questions…');
+  try{
+    var j=await post('more',{installId:installId(),subject:p.subject,grade:p.grade,weak:w});
+    var base=(p.quiz||[]).length;j.quiz.forEach(function(q,i){q.id='q'+(base+i);q.missed=false;q.extra=true;p.quiz.push(q);});
+    save();toast(j.quiz.length+' new questions added to the Quiz tab.');V.tab='quiz';render();
+  }catch(e){toast(e.message);}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');
+  if(a==='home'){V={name:'home'};render();refreshUsage();}
+  else if(a==='settings'){V={name:'settings'};render();}
+  else if(a==='new'){V={name:'new'};render();}
+  else if(a==='cam')syncDraftFields(),$('#fcam').click();
+  else if(a==='gal')syncDraftFields(),$('#fgal').click();
+  else if(a==='rmpage'){syncDraftFields();draft.pages.splice(+b.getAttribute('data-i'),1);render();}
+  else if(a==='build')build();
+  else if(a==='open'){V={name:'pack',id:b.getAttribute('data-id'),tab:'coach'};render();}
+  else if(a==='pack'){V={name:'pack',id:V.id,tab:V.tab||'coach'};render();}
+  else if(a==='tab'){V.tab=b.getAttribute('data-t');render();}
+  else if(a==='drill')startDrill(getPack(V.id),false);
+  else if(a==='drillweak')startDrill(getPack(V.id),true);
+  else if(a==='reveal'){V.drill.show=true;render();}
+  else if(a==='got')grade(true);
+  else if(a==='miss')grade(false);
+  else if(a==='speak'){try{var u=new SpeechSynthesisUtterance(b.getAttribute('data-t'));speechSynthesis.cancel();speechSynthesis.speak(u);}catch(x){toast('Read aloud is not available on this device.');}}
+  else if(a==='take'){var p=getPack(V.id);var list=p.quiz.slice().sort(function(x,y){return (y.missed?1:0)-(x.missed?1:0);}).slice(0,12);V={name:'take',id:p.id,tab:'quiz',take:{list:list,i:0,right:0,pick:null}};render();}
+  else if(a==='pick'){var T=V.take,q=T.list[T.i],i=+b.getAttribute('data-i');T.pick=i;var good=q.choices[i]===q.answer;if(good)T.right++;q.missed=!good;var real=getPack(V.id).quiz.filter(function(x){return x.id===q.id;})[0];if(real)real.missed=!good;save();render();}
+  else if(a==='pickshort'){V.take.pick=0;render();}
+  else if(a==='shortgot')finishQ(true);
+  else if(a==='shortmiss')finishQ(false);
+  else if(a==='nextq'){V.take.i++;V.take.pick=null;render();}
+  else if(a==='more')more();
+  else if(a==='delcard'){var p2=getPack(V.id);if(confirm('Delete this card?')){p2.cards=p2.cards.filter(function(c){return c.id!==b.getAttribute('data-id');});save();render();}}
+  else if(a==='editcard'){var p3=getPack(V.id),c=p3.cards.filter(function(x){return x.id===b.getAttribute('data-id');})[0];var f=prompt('Front of the card',c.front);if(f===null)return;var k=prompt('Back of the card',c.back);if(k===null)return;if(f.trim())c.front=f.trim();if(k.trim())c.back=k.trim();c.check=false;save();render();}
+  else if(a==='export'){var blob=new Blob([JSON.stringify(st)],{type:'application/json'}),u2=URL.createObjectURL(blob),an=document.createElement('a');an.href=u2;an.download='kennari-backup.json';document.body.appendChild(an);an.click();an.remove();setTimeout(function(){URL.revokeObjectURL(u2);},2000);}
+  else if(a==='import')$('#fimp').click();
+  else if(a==='wipe'){if(confirm('Delete every study pack on this phone? This cannot be undone.')){st={packs:[]};save();V={name:'home'};render();}}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.id==='fcam'||t.id==='fgal'){var f=Array.prototype.slice.call(t.files||[]);t.value='';addFiles(f);}
+  else if(t.id==='fimp'){var file=t.files&&t.files[0];t.value='';if(!file)return;var r=new FileReader();r.onload=function(){try{var v=JSON.parse(r.result);if(!v||!Array.isArray(v.packs))throw 0;v.packs.forEach(function(p){if(!getPack(p.id))st.packs.push(p);});save();toast('Backup imported.');V={name:'home'};render();}catch(x){toast('That file is not a Kennari backup.');}};r.readAsText(file);}
+  else if(t.id==='pdt'){var p=getPack(V.id);p.testDate=t.value;save();render();}
+  else if(t.getAttribute&&t.getAttribute('data-act')==='planck'){var p4=getPack(V.id);p4.planDone=p4.planDone||{};p4.planDone[t.getAttribute('data-k')]=t.checked;save();}
+});
+
+render();refreshUsage();
+})();
+</script>
+</body>
+</html>

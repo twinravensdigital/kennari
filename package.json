@@ -1,0 +1,20 @@
+{
+  "name": "kennari",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kennari: turn workbook pages into study help for parents and kids.",
+  "scripts": {
+    "web": "node copy-web.js",
+    "sync": "node copy-web.js && npx cap sync android",
+    "open": "npx cap open android",
+    "deploy:worker": "npx wrangler deploy"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

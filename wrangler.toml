@@ -1,0 +1,17 @@
+name = "kennari"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+MODEL = "gemini-3.5-flash-lite"
+FREE_PACKS_PER_MONTH = "5"
+MORE_PER_MONTH = "20"
+GLOBAL_DAILY_CAP = "400"
+
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "Usage"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Usage"]
