@@ -451,9 +451,38 @@ function recordQ(good){var p=getPack(V.id),T=V.take,q=T.list[T.i];if(good)T.righ
   var real=(p.quiz||[]).filter(function(x){return x.id===q.id;})[0];if(real)real.missed=!good;save();}
 function finishQ(good){recordQ(good);var T=V.take;T.i++;T.pick=null;render();if(good)burst(22);}
 
+
+var VKEY='kennari_voice';
+function enVoices(){var vs=[];try{vs=speechSynthesis.getVoices()||[];}catch(e){}return vs.filter(function(v){return /^en[-_]/i.test(v.lang);});}
+function pickVoice(){
+  var en=enVoices();if(!en.length)return null;
+  var saved='';try{saved=localStorage.getItem(VKEY)||'';}catch(e){}
+  if(saved){var sv=en.filter(function(v){return v.name===saved;})[0];if(sv)return sv;}
+  var male=/\b(male|david|mark|guy|daniel|alex|fred|george|james|ryan|thomas|rishi)\b|-x-(tpd|iol|iom|rjs)\b/i;
+  var pref=[/aria|jenny|samantha|ava\b|emma|allison|susan|zira|karen|moira|serena|tessa|female|woman/i,/google us english/i,/-x-(sfg|tpf|tpc|iob)\b/i,/en[-_]us/i];
+  for(var i=0;i<pref.length;i++){
+    var c=en.filter(function(v){var t=v.name+' '+v.voiceURI;return pref[i].test(t)&&!male.test(t);});
+    var us=c.filter(function(v){return /en[-_]US/i.test(v.lang);})[0];
+    if(us||c[0])return us||c[0];
+  }
+  return en.filter(function(v){return !male.test(v.name+' '+v.voiceURI);})[0]||en[0];
+}
+function speak(text){
+  try{var u=new SpeechSynthesisUtterance(text),v=pickVoice();if(v){u.voice=v;u.lang=v.lang;}else u.lang='en-US';u.rate=.95;u.pitch=1.12;speechSynthesis.cancel();speechSynthesis.speak(u);}
+  catch(x){toast('Read aloud is not available on this device.');}
+}
+function voiceCard(){
+  var en=enVoices(),cur='';try{cur=localStorage.getItem(VKEY)||'';}catch(e){}
+  var h='<div class="card"><h2>Read-aloud voice</h2><p class="small mute" style="margin-top:0">Kennari picks a friendly female voice automatically. You can choose a different one.</p>';
+  if(en.length)h+='<select id="vsel"><option value="">Automatic (friendly female)</option>'+en.map(function(v){return '<option value="'+esc(v.name)+'"'+(v.name===cur?' selected':'')+'>'+esc(v.name)+'</option>';}).join('')+'</select>';
+  h+='<button class="btn sec" data-act="testvoice" style="margin-top:10px">&#128266; Test the voice</button></div>';
+  return h;
+}
+try{speechSynthesis.onvoiceschanged=function(){if(V.name==='settings'&&!document.activeElement.matches('select'))render();};}catch(e){}
 function vSettings(){
   var h=head('Settings','home');
   h+='<div class="card"><h2>Your data</h2><p class="small mute" style="margin-top:0">Everything is stored on this phone only. Export a backup before changing phones.</p><div class="row"><button class="btn sec" data-act="export">Export backup</button><button class="btn sec" data-act="import">Import backup</button></div></div>';
+  h+=voiceCard();
   h+='<div class="card"><h2>Help</h2><div class="row"><button class="btn sec" data-act="replaytour">Replay the tour</button><button class="btn sec" data-act="sample">Open sample pack</button></div></div>';
   h+='<div class="card"><h2>Delete everything</h2><p class="small mute" style="margin-top:0">Removes all packs from this phone.</p><button class="btn bad" data-act="wipe">Delete all packs</button></div>';
   h+='<div class="card small mute">'+APP+' makes study material from the photos you give it. It can make mistakes. Check answers against the page, especially cards marked CHECK. Photos are sent only to build the pack and are not stored.</div>';
@@ -531,7 +560,8 @@ document.addEventListener('click',function(e){
   else if(a==='reveal')revealDrill();
   else if(a==='got')grade(true);
   else if(a==='miss')grade(false);
-  else if(a==='speak'){try{var u=new SpeechSynthesisUtterance(b.getAttribute('data-t'));speechSynthesis.cancel();speechSynthesis.speak(u);}catch(x){toast('Read aloud is not available on this device.');}}
+  else if(a==='speak')speak(b.getAttribute('data-t'));
+  else if(a==='testvoice')speak('Hi there! I am Kennari. Let us learn something great together.');
   else if(a==='take'){var p=getPack(V.id);var list=p.quiz.slice().sort(function(x,y){return (y.missed?1:0)-(x.missed?1:0);}).slice(0,12);V={name:'take',id:p.id,tab:'quiz',take:{list:list,i:0,right:0,pick:null,marks:[],streak:0}};render();}
   else if(a==='pick'){var T=V.take,q=T.list[T.i],i=+b.getAttribute('data-i');T.pick=i;var good=q.choices[i]===q.answer;recordQ(good);render();if(good)burst(22);}
   else if(a==='pickshort'){V.take.pick=0;render();}
@@ -549,6 +579,7 @@ document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='fcam'||t.id==='fgal'){var f=Array.prototype.slice.call(t.files||[]);t.value='';addFiles(f);}
   else if(t.id==='fimp'){var file=t.files&&t.files[0];t.value='';if(!file)return;var r=new FileReader();r.onload=function(){try{var v=JSON.parse(r.result);if(!v||!Array.isArray(v.packs))throw 0;v.packs.forEach(function(p){if(!getPack(p.id))st.packs.push(p);});save();toast('Backup imported.');V={name:'home'};render();}catch(x){toast('That file is not a Kennari backup.');}};r.readAsText(file);}
+  else if(t.id==='vsel'){try{localStorage.setItem(VKEY,t.value);}catch(e){}speak('Hi there! I am Kennari.');}
   else if(t.id==='pdt'){var p=getPack(V.id);p.testDate=t.value;save();render();}
   else if(t.getAttribute&&t.getAttribute('data-act')==='planck'){var p4=getPack(V.id);p4.planDone=p4.planDone||{};p4.planDone[t.getAttribute('data-k')]=t.checked;save();}
 });
