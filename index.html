@@ -59,6 +59,26 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 #tour p{font-size:17px;color:var(--mute);max-width:330px;margin:0}
 #tour .ill{width:132px;height:132px;border-radius:36px;background:color-mix(in srgb,var(--brand) 10%,#fff);display:flex;align-items:center;justify-content:center}
 .dots{display:flex;gap:8px;justify-content:center;margin:6px 0 14px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--brand);width:22px;border-radius:99px}
+.deck{perspective:1400px;position:relative;margin:8px 6px 30px}
+.deck::before,.deck::after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;border-radius:14px;border:1px solid #e1dac8;z-index:0}
+.deck::before{background:#f6f1e3;transform:translateY(9px) scale(.965)}
+.deck::after{background:#ece5d3;transform:translateY(18px) scale(.93)}
+.fc{position:relative;z-index:1;width:100%;aspect-ratio:5/4;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.fc-in{position:absolute;inset:0;transition:transform .6s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.fc.flip .fc-in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;border:1px solid #ddd5bf;background-color:#fffefa;
+ background-image:linear-gradient(#ea9a9a,#ea9a9a),repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#e4eef8 27px,#e4eef8 28px);
+ background-size:100% 2px,100% calc(100% - 56px);background-position:0 54px,0 56px;background-repeat:no-repeat,repeat-y;
+ box-shadow:0 1px 1px rgba(0,0,0,.07),0 12px 24px rgba(40,40,80,.17);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:62px 20px 24px;overflow:auto;color:#1f2430}
+.face.back{transform:rotateY(180deg);background-color:#fffbe9}
+.face .lab{position:absolute;top:17px;left:20px;font:800 12px/1 -apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.12em;color:#9aa0ad}
+.face.back .lab{color:#b7852c}
+.face .badge{position:absolute;top:13px;right:14px;margin:0}
+.face .tap{position:absolute;bottom:9px;right:16px;font-size:11px;color:#b3b3b3}
+.face .txt{font-size:25px;font-weight:700;line-height:1.3;width:100%}
+.face .txt{flex:0 0 auto;max-height:none}.face.m .txt{font-size:20px}.face.l .txt{font-size:16.5px;font-weight:600}.face.back .txt{font-size:21px}.face.back.m .txt{font-size:18px}.face.back.l .txt{font-size:15.5px}
+.face .sub{font-size:13px;color:#7a6a45;margin-top:10px;line-height:1.35}.face .srcline{font-size:12px;color:#8b8f99;font-style:italic;margin-top:8px;line-height:1.3}
+.face .rd{margin-top:8px;border:0;background:transparent;color:#6b7280;font-size:13px;font-weight:600;padding:6px 10px;border-radius:8px}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;display:none;max-width:90%}
 .center{text-align:center}.hide{display:none!important}
 .spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite;margin:18px auto}
@@ -119,7 +139,7 @@ function vHome(){
   h+='<button class="btn" data-act="new" style="margin-bottom:14px">+ New study pack</button>';
   if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free pack'+(usageLeft===1?'':'s')+' left this month</div>';
   if(!st.packs.length){
-    h+='<div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flashcards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
+    h+='<div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
   }
   st.packs.slice().sort(function(a,b){return b.created-a.created;}).forEach(function(p){
     var m=mastery(p);
@@ -147,7 +167,7 @@ function mastery(p){var c=p.cards||[];if(!c.length)return 0;var s=0;c.forEach(fu
 function daysLabel(d){var n=Math.ceil((new Date(d+'T00:00:00')-startOfToday())/DAY);if(n<0)return 'test passed';if(n===0)return 'test today';if(n===1)return 'test tomorrow';return 'test in '+n+' days';}
 function startOfToday(){var d=new Date();d.setHours(0,0,0,0);return d;}
 
-var TABS=[['coach','Parent Coach'],['cards','Cards'],['guide','Study guide'],['quiz','Quiz'],['plan','Test plan'],['weak','Weak spots']];
+var TABS=[['coach','Parent Coach'],['cards','Flash cards'],['guide','Study guide'],['quiz','Quiz'],['plan','Test plan'],['weak','Weak spots']];
 function vPack(){
   var p=getPack(V.id);if(!p){V={name:'home'};return vHome();}
   var h=head(p.title,'home');
@@ -167,11 +187,33 @@ function tCoach(p){
   return h;
 }
 
+function ensureFc(p){
+  var ids=(p.cards||[]).map(function(c){return c.id;});
+  if(!V.fc||V.fc.pack!==p.id){V.fc={pack:p.id,order:ids.slice(),i:0};}
+  else{V.fc.order=V.fc.order.filter(function(id){return ids.indexOf(id)>=0;});ids.forEach(function(id){if(V.fc.order.indexOf(id)<0)V.fc.order.push(id);});}
+  if(V.fc.i>=V.fc.order.length)V.fc.i=Math.max(0,V.fc.order.length-1);
+  return V.fc;
+}
+function cardHtml(c,flipped,o){
+  o=o||{};function sz(t){return t.length>110?' l':(t.length>55?' m':'');}var fcl=sz(c.front),bcl=sz(c.back);var cls='';
+  return '<div class="deck"><div class="fc'+(flipped?' flip':'')+cls+'" data-act="fcflip"><div class="fc-in">'
+   +'<div class="face front'+fcl+'"><span class="lab">QUESTION</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.front)+'</div>'+(o.speak?'<button class="rd" data-act="speak" data-t="'+esc(c.front)+'">&#128266; Read aloud</button>':'')+'<span class="tap">Tap to flip</span></div>'
+   +'<div class="face back'+bcl+'"><span class="lab">ANSWER</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.back)+'</div>'
+   +(c.hint?'<div class="sub">'+(o.drill?'If they are stuck: ':'Hint: ')+esc(c.hint)+'</div>':'')
+   +(c.source?'<div class="srcline">From the page: &ldquo;'+esc(c.source)+'&rdquo;</div>':'')+'</div></div></div></div>';
+}
 function tCards(p){
-  var h='<button class="btn" data-act="drill" style="margin-bottom:12px">Quiz your child out loud</button>';
-  (p.cards||[]).forEach(function(c){
-    h+='<div class="card"><div class="small mute">'+(c.miss?'Missed '+c.miss+'x':'')+(c.check?'<span class="chk">CHECK THIS</span>':'')+'</div><div><b>'+esc(c.front)+'</b></div><div style="margin-top:6px">'+esc(c.back)+'</div>'+(c.hint?'<div class="small mute" style="margin-top:6px">Hint: '+esc(c.hint)+'</div>':'')+(c.source?'<div class="src">From the page: &ldquo;'+esc(c.source)+'&rdquo;</div>':'')+'<div class="row" style="margin-top:10px"><button class="btn sec" data-act="editcard" data-id="'+c.id+'">Edit</button><button class="btn sec" data-act="delcard" data-id="'+c.id+'">Delete</button></div></div>';
-  });
+  var cards=p.cards||[];
+  if(!cards.length)return '<div class="card mute">No flash cards in this pack.</div>';
+  var F=ensureFc(p),c=cards.filter(function(x){return x.id===F.order[F.i];})[0],n=F.order.length;
+  var h='<div class="small mute center" style="margin-bottom:2px">Card '+(F.i+1)+' of '+n+(c.miss?' &middot; missed '+c.miss+'x':'')+'</div>';
+  h+=cardHtml(c,false);
+  h+='<div class="row"><button class="btn sec" data-act="fcprev">&larr; Back</button><button class="btn sec" data-act="fcnext">Next &rarr;</button></div>';
+  h+='<div class="small mute center" style="margin:10px 0">Tap the card to flip it. Swipe to change cards.</div>';
+  h+='<div class="row"><button class="btn sec" data-act="fcshuffle">Shuffle</button>'+(c.hint?'<button class="btn sec" data-act="fchint">Hint</button>':'')+'</div>';
+  if(c.hint)h+='<div id="fchint" class="say hide">'+esc(c.hint)+'</div>';
+  h+='<div class="row" style="margin-top:12px"><button class="btn sec" data-act="editcard" data-id="'+c.id+'">Edit card</button><button class="btn sec" data-act="delcard" data-id="'+c.id+'">Delete card</button></div>';
+  h+='<button class="btn" data-act="drill" style="margin-top:14px">Quiz your child out loud</button>';
   return h;
 }
 
@@ -197,7 +239,7 @@ function makePlan(p){
     var date=new Date(startOfToday().getTime()+i*DAY);var rest=left-i,t=[];
     if(rest===0)t=['Look over weak spots for 5 minutes','Relax. Good luck!'];
     else if(rest===1&&i>0)t=['Quiz out loud on weak spots (10 min)','Skim the study guide','Early bedtime'];
-    else if(i===0)t=['Read the Parent Coach (5 min)','Go through the flashcards once (10 min)'];
+    else if(i===0)t=['Read the Parent Coach (5 min)','Go through the flash cards once (10 min)'];
     else if(i%2===0)t=['Take the practice quiz (10 min)'];
     else t=['Quiz out loud on cards that are due (10 min)'];
     days.push({date:date,tasks:t});
@@ -233,6 +275,7 @@ function tWeak(p){
 }
 
 /* ---------- parent-led quiz (child answers out loud, parent sees the answer) ---------- */
+function drillBtns(){return '<div class="row"><button class="btn bad" data-act="miss">They missed it</button><button class="btn good" data-act="got">They got it</button></div>';}
 function vDrill(){
   var p=getPack(V.id),D=V.drill;
   if(!p||!D)return vHome();
@@ -241,14 +284,12 @@ function vDrill(){
   }
   var c=(p.cards||[]).filter(function(x){return x.id===D.ids[D.i];})[0];
   var h=head('Question '+(D.i+1)+' of '+D.ids.length,'pack');
-  h+='<div class="card center"><div class="small mute">Read this to your child</div><div class="big">'+esc(c.front)+'</div><button class="ib" data-act="speak" data-t="'+esc(c.front)+'">&#128266; Read aloud</button></div>';
-  if(!D.show){h+='<button class="btn" data-act="reveal">Show me the answer</button>';}
-  else{
-    h+='<div class="card"><div class="small mute">Answer (for you)</div><div class="big" style="font-size:20px">'+esc(c.back)+'</div>'+(c.hint?'<div class="small mute">If they are stuck: '+esc(c.hint)+'</div>':'')+(c.source?'<div class="src">From the page: &ldquo;'+esc(c.source)+'&rdquo;</div>':'')+(c.check?'<div class="warn" style="margin-top:10px">Kennari was not sure about this one. Check it against the page.</div>':'')+'</div>';
-    h+='<div class="row"><button class="btn bad" data-act="miss">They missed it</button><button class="btn good" data-act="got">They got it</button></div>';
-  }
+  h+='<div class="small mute center">Read the card to your child. Flip it to check their answer.</div>';
+  h+=cardHtml(c,D.show,{speak:true,drill:true});
+  h+='<div id="drillctl">'+(D.show?drillBtns():'<button class="btn" data-act="reveal">Flip to see the answer</button>')+(D.show&&c.check?'<div class="warn" style="margin-top:12px">Kennari was not sure about this card. Check it against the page.</div>':'')+'</div>';
   return h;
 }
+function revealDrill(){var D=V.drill;if(!D||D.show)return;D.show=true;var f=$('.fc');if(f)f.classList.add('flip');var p=getPack(V.id),c=(p.cards||[]).filter(function(x){return x.id===D.ids[D.i];})[0];var ctl=$('#drillctl');if(ctl)ctl.innerHTML=drillBtns()+(c&&c.check?'<div class="warn" style="margin-top:12px">Kennari was not sure about this card. Check it against the page.</div>':'');}
 function startDrill(p,only){
   var now=Date.now(),cards=(p.cards||[]).slice();
   if(only){var wk={};weakList(p).forEach(function(x){if(x.type==='card')wk[x.id]=1;});cards=cards.filter(function(c){return wk[c.id];});}
@@ -357,7 +398,7 @@ document.addEventListener('click',function(e){
   else if(a==='tab'){V.tab=b.getAttribute('data-t');render();}
   else if(a==='drill')startDrill(getPack(V.id),false);
   else if(a==='drillweak')startDrill(getPack(V.id),true);
-  else if(a==='reveal'){V.drill.show=true;render();}
+  else if(a==='reveal')revealDrill();
   else if(a==='got')grade(true);
   else if(a==='miss')grade(false);
   else if(a==='speak'){try{var u=new SpeechSynthesisUtterance(b.getAttribute('data-t'));speechSynthesis.cancel();speechSynthesis.speak(u);}catch(x){toast('Read aloud is not available on this device.');}}
@@ -393,7 +434,7 @@ var IC={
 };
 var TOUR=[
  {t:'Snap the pages',d:'Photograph the workbook or textbook pages your child is being tested on. Good light, whole page in view.',i:'cam'},
- {t:'Get a plan you can teach from',d:'Kennari writes a Parent Coach in plain language, plus flashcards, a study guide and a practice quiz. Every card shows the line it came from.',i:'book'},
+ {t:'Get a plan you can teach from',d:'Kennari writes a Parent Coach in plain language, plus flash cards, a study guide and a practice quiz. Every card shows the line it came from.',i:'book'},
  {t:'Quiz out loud',d:'You read the question, peek at the answer, then tap Got it or Missed it. Your child never needs a screen. Misses come back sooner.',i:'talk'},
  {t:'Count down to the test',d:'Add the test date for short daily sessions. Weak spots collect in one place, with more practice on demand.',i:'cal'}
 ];
@@ -442,6 +483,19 @@ document.addEventListener('click',function(e){
   else if(a==='replaytour')showTour();
   else if(a==='delpack'){if(confirm('Delete this pack? This cannot be undone.')){st.packs=st.packs.filter(function(p){return p.id!==V.id;});save();V={name:'home'};render();}}
 });
+
+function fcMove(d){var p=getPack(V.id),F=ensureFc(p),n=F.order.length;if(n<2)return;F.i=(F.i+d+n)%n;render();}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');
+  if(a==='fcflip'){if(V.name==='drill'){revealDrill();}else{b.classList.toggle('flip');}}
+  else if(a==='fcnext')fcMove(1);
+  else if(a==='fcprev')fcMove(-1);
+  else if(a==='fcshuffle'){var p=getPack(V.id),F=ensureFc(p),o=F.order.slice();for(var i=o.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=o[i];o[i]=o[j];o[j]=t;}F.order=o;F.i=0;render();toast('Shuffled.');}
+  else if(a==='fchint'){var h=$('#fchint');if(h)h.classList.toggle('hide');}
+});
+var swX=null;
+document.addEventListener('touchstart',function(e){var f=e.target.closest&&e.target.closest('.fc');swX=(f&&V.name==='pack'&&V.tab==='cards')?e.touches[0].clientX:null;},{passive:true});
+document.addEventListener('touchend',function(e){if(swX==null)return;var dx=e.changedTouches[0].clientX-swX;swX=null;if(Math.abs(dx)>60)fcMove(dx<0?1:-1);},{passive:true});
 function hideNative(){try{var P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SplashScreen;if(P)P.hide({fadeOutDuration:120});}catch(e){}}
 function hideSplash(){var sp=$('#splash');if(!sp)return;sp.classList.add('out');setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},450);}
 requestAnimationFrame(function(){requestAnimationFrame(function(){hideNative();setTimeout(function(){hideSplash();var seen=null;try{seen=localStorage.getItem(TOURKEY);}catch(e){}if(!seen)setTimeout(showTour,350);},800);});});

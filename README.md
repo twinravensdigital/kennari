@@ -2,7 +2,7 @@
 
 *Kennari* is Old Norse and Icelandic for "teacher". The parent is the teacher; the app is the lesson plan.
 
-Parents photograph workbook or textbook pages. Kennari builds a study pack: a Parent Coach, flashcards, a study guide, a practice quiz and a test plan. Everything about the child stays on the phone.
+Parents photograph workbook or textbook pages. Kennari builds a study pack: a Parent Coach, flash cards, a study guide, a practice quiz and a test plan. Everything about the child stays on the phone.
 
 ## What makes it different from Quizlet, Knowt and similar
 
