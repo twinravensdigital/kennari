@@ -17,6 +17,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 header{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 0 10px;position:sticky;top:0;background:var(--bg) var(--tex);z-index:5}
 header h1{font-size:20px;margin:0;flex:1;letter-spacing:-.01em}
 .ib{border:0;background:transparent;color:var(--mute);font-weight:600;padding:8px 10px;border-radius:10px;min-height:44px}
+.ib.gear{display:flex;align-items:center;justify-content:center;min-width:44px;padding:6px;cursor:pointer;transition:transform .4s ease}.ib.gear:hover,.ib.gear:active{transform:rotate(60deg)}.ib.gear svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.15))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 12px}
 .card h2{font-size:16px;margin:0 0 8px}
 .mute{color:var(--mute)}.small{font-size:13px}
@@ -53,6 +54,8 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 #splash b{font-size:clamp(40px,11.5vw,58px);letter-spacing:-.02em;color:#111827;line-height:1.1}
 #splash span{font-size:clamp(17px,4.8vw,23px);color:#6b7280}
 #tour{position:fixed;inset:0;z-index:90;background:#fff;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 24px calc(22px + env(safe-area-inset-bottom))}
+#tour .tw{flex:1;display:flex;flex-direction:column;width:100%;max-width:440px;margin:0 auto;min-height:0}
+@media(min-width:600px){#tour{background:rgba(20,25,40,.5);align-items:center;justify-content:center;padding:24px}#tour .tw{flex:none;height:min(720px,100%);background:#fff;border-radius:28px;padding:16px 28px 26px;box-shadow:0 24px 60px rgba(0,0,0,.3)}}
 #tour .sk{align-self:flex-end}
 #tour .body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
 #tour h2{font-size:27px;margin:0;letter-spacing:-.01em}
@@ -94,7 +97,7 @@ header{margin-bottom:10px}.dots{padding-top:4px}header img{width:36px!important;
 .pack .pt{flex:1;min-width:0}.pack .bar{height:10px;margin-top:9px;background:color-mix(in srgb,var(--sc) 18%,#fff);border:1px solid color-mix(in srgb,var(--sc) 35%,#fff)}.pack .bar i{background:var(--sc);min-width:0}.pack .pct{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 .say{background:#fff2a6;border-radius:4px 4px 12px 4px;padding:11px 13px;margin:8px 0;transform:rotate(-.5deg);box-shadow:0 3px 7px rgba(90,70,0,.16)}
 .task input{accent-color:var(--teal)}.task input:checked+span{text-decoration:line-through;color:var(--mute)}
-.hero{text-align:center;margin:4px 0 16px}.hero img{width:116px;height:116px;border-radius:28px;box-shadow:0 8px 20px rgba(40,50,70,.18)}.hero b{display:block;font-size:22px;margin-top:10px;letter-spacing:-.01em}.hero span{color:var(--mute);font-size:15px}
+.hero{text-align:center;margin:4px 0 16px}.hero img{width:132px;height:132px;background:none;border-radius:0;box-shadow:none}.hero b{display:block;font-size:22px;margin-top:10px;letter-spacing:-.01em}.hero span{color:var(--mute);font-size:15px}
 .bob{width:84px;height:84px;border-radius:22px;animation:bob 1.1s ease-in-out infinite;display:block;margin:6px auto 12px}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12px) rotate(3deg)}}
 /* study guide notebook */
@@ -295,7 +298,7 @@ function stickerBook(p){
   return '<div class="card"><h2>'+(kd.name?esc(kd.name)+'\'s sticker book':'Sticker book')+'</h2><div class="small mute">Score 60% or more on a quiz to earn a sticker. '+own.length+' of '+STICKERS.length+' collected.</div><div class="stk">'+STICKERS.map(function(x,i){var g=own.indexOf(x)>=0;return '<div class="'+(g?'got':'')+'" style="--r:'+((i%5)*3-6)+'deg">'+(g?x:'?')+'</div>';}).join('')+'</div></div>';
 }
 function dotsHtml(T){var h='<div class="dots">';for(var i=0;i<T.list.length;i++){h+='<i class="'+(T.marks&&T.marks[i]?T.marks[i]:(i===T.i?'cur':''))+'"></i>';}return h+'</div>';}
-function head(title,back){return '<header>'+(back?'<button class="ib" data-act="'+back+'">&larr; Back</button>':(V.name==='home'?'<img src="icon-192.png" alt="" style="width:30px;height:30px;border-radius:8px">':''))+'<h1>'+esc(title)+'</h1>'+(V.name==='home'?'<button class="ib" data-act="settings">Settings</button>':'')+'</header>';}
+function head(title,back){return '<header>'+(back?'<button class="ib" data-act="'+back+'">&larr; Back</button>':(V.name==='home'?'<img src="icon-192.png" alt="" style="width:30px;height:30px;border-radius:8px">':''))+'<h1>'+esc(title)+'</h1>'+(V.name==='home'?'<button class="ib gear" data-act="settings" aria-label="Settings" title="Settings"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gearg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f26b6b"/><stop offset=".35" stop-color="#f5b23d"/><stop offset=".65" stop-color="#1fa99a"/><stop offset="1" stop-color="#5b5fd6"/></linearGradient></defs><path fill="url(#gearg)" fill-rule="evenodd" d="M10.3 1.5h3.4l.5 2.6c.7.2 1.4.5 2 .9l2.2-1.5 2.4 2.4-1.5 2.2c.4.6.7 1.3.9 2l2.6.5v3.4l-2.6.5c-.2.7-.5 1.4-.9 2l1.5 2.2-2.4 2.4-2.2-1.5c-.6.4-1.3.7-2 .9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.4-.5-2-.9l-2.2 1.5-2.4-2.4 1.5-2.2c-.4-.6-.7-1.3-.9-2l-2.6-.5v-3.4l2.6-.5c.2-.7.5-1.4.9-2L3.2 5.9l2.4-2.4 2.2 1.5c.6-.4 1.3-.7 2-.9zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/></svg></button>':'')+'</header>';}
 
 function kidRow(){
   var h='<div class="kids">';
@@ -307,7 +310,7 @@ function vHome(){
   if(kids().length)h+='<button class="btn" data-act="new" style="margin-bottom:14px">+ New study pack</button>';
   if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free pack'+(usageLeft===1?'':'s')+' left this month</div>';
   if(!mine.length){
-    h+='<div class="hero"><img src="icon-512.png" alt=""><b>Be the teacher tonight</b><span>Photograph the page. Teach with confidence.</span></div><div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
+    h+='<div class="hero"><img src="icon-512.png" alt=""><b>Be the best parent-teacher you can be</b><span>Photograph the page. Teach with confidence.</span></div><div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
   }
   mine.slice().sort(function(a,b){return b.created-a.created;}).forEach(function(p){
     var rd=readiness(p),m=rd.pct;
@@ -849,10 +852,10 @@ var tourI=0;
 function svg(k){return '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#4f46e5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';}
 function drawTour(){
   var t=$('#tour'),x=TOUR[tourI],last=tourI===TOUR.length-1;
-  t.innerHTML='<button class="ib sk" data-act="tourskip">Skip</button><div class="body"><div class="ill">'+svg(x.i)+'</div><h2>'+esc(x.t)+'</h2><p>'+esc(x.d)+'</p></div>'
+  t.innerHTML='<div class="tw"><button class="ib sk" data-act="tourskip">Skip</button><div class="body"><div class="ill">'+svg(x.i)+'</div><h2>'+esc(x.t)+'</h2><p>'+esc(x.d)+'</p></div>'
    +'<div class="dots">'+TOUR.map(function(_,i){return '<i class="'+(i===tourI?'on':'')+'"></i>';}).join('')+'</div>'
    +(last?'<button class="btn" data-act="toursample">Try a sample pack</button><button class="btn sec" data-act="tourskip" style="margin-top:10px">Start my own</button>'
-          :'<button class="btn" data-act="tournext">Next</button>'+(tourI?'<button class="btn sec" data-act="tourback" style="margin-top:10px">Back</button>':''));
+          :'<button class="btn" data-act="tournext">Next</button>'+(tourI?'<button class="btn sec" data-act="tourback" style="margin-top:10px">Back</button>':''))+'</div>';
 }
 function showTour(){tourI=0;drawTour();$('#tour').classList.remove('hide');}
 function closeTour(){$('#tour').classList.add('hide');try{localStorage.setItem(TOURKEY,'1');}catch(e){}}
