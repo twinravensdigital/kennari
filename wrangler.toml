@@ -4,8 +4,11 @@ compatibility_date = "2025-01-01"
 
 [vars]
 MODEL = "gemini-3.5-flash-lite"
-FREE_PACKS_PER_MONTH = "5"
-MORE_PER_MONTH = "20"
+# TESTING LIMITS - set back to 5 / 20 / 15 / 60 before launch
+FREE_PACKS_PER_MONTH = "100"
+MORE_PER_MONTH = "200"
+GRADE_PER_MONTH = "100"
+TEACH_PER_MONTH = "300"
 GLOBAL_DAILY_CAP = "400"
 
 [[durable_objects.bindings]]
