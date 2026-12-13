@@ -21,9 +21,10 @@
  *                       The Android app uses https://localhost. Leave empty to allow every origin.
  */
 
-const MAX_BODY = 6_000_000;
-const MAX_IMAGES = 6;
+const MAX_BODY = 15_000_000;
+const MAX_IMAGES = 12;
 const MAX_IMAGE_CHARS = 1_800_000;
+const MAX_TOTAL_IMAGE_CHARS = 13_500_000; // keeps the request under Gemini's 20 MB inline limit
 const RESULT_KEEP_MS = 20 * 60 * 1000; // finished packs are kept 20 minutes so a closed app can pick them up
 
 const LANG_ES = '\nLANGUAGE: The parent reads Spanish. Write every parent-facing explanation in Spanish (see the list below). Keep anything the child will be tested on (questions, answers, choices, flashcards, study guide) in the language of the pages, because the child is tested in that language.';
@@ -48,26 +49,44 @@ JSON shape:
    "howSchoolsTeachIt": "one or two sentences if the method may differ from how the parent learned it, otherwise empty string"
  },
  "taughtNow": [{"topic":"","oldWay":"how most parents learned it","newWay":"how these pages teach it now","tip":"one sentence on bridging the two"}],
- "flashcards": [{"front":"","back":"","hint":"","source":"","check":false,"topic":""}],
+ "workedExamples": [{"topic":"","problem":"","steps":[{"write":"what goes on the paper","say":"what the parent can say"}],"answer":"","check":false}],
+ "flashcards": [{"front":"","back":"","hint":"","source":"","check":false,"topic":"","steps":[""]}],
  "studyGuide": [{"heading":"","points":["",""]}],
- "quiz": [{"type":"mc","q":"","choices":["","","",""],"answer":"","why":"","source":"","check":false,"topic":""}]
+ "quiz": [{"type":"mc","q":"","choices":["","","",""],"answer":"","why":"","source":"","check":false,"topic":"","steps":[""]}]
 }
 "taughtNow": include an entry only when the method shown on the pages clearly differs from the traditional method (for example number lines, area models, making ten, or sounding out vs memorizing). Base "newWay" on what the pages actually show. Up to 4 entries, or an empty array if the methods are traditional.
-Aim for 12 to 25 flashcards, 4 to 8 study guide sections, and 8 to 12 quiz questions, scaled to how much material there is.`;
+"steps" and "workedExamples": when the pages have problems to solve (math, or calculations in science), every problem gets "steps" (2 to 6 short lines, in the method the pages use) and "workedExamples" has 2 to 4 of them solved. Otherwise "steps" is an empty array and "workedExamples" is empty.
+Aim for 12 to 30 flashcards, 4 to 10 study guide sections, and 8 to 15 quiz questions, scaled to how much material there is.`;
+
+// Math packs are built around doing the problems, because that is what parents struggle to help with.
+const MATH_RULES = `
+MATH PACK RULES. These come before the general rules above:
+- Parents struggle most with HOW to do the problems, not with the words. Build the whole pack around actually solving problems.
+- At least 80% of flashcards and quiz questions must be problems to solve, of the same kinds and difficulty as the problems on the pages but with different numbers. Only add a vocabulary card when the pages clearly test that word.
+- Flashcard front: the problem. Back: the answer. Hint: the first step. Prefer "short" quiz questions for problems; use "mc" only when the choices are answers a child might really get (common wrong answers).
+- Every problem (flashcard, quiz question, worked example) has "steps": 2 to 6 short lines a child could write, in the exact method these pages teach (for example number lines, area models, partial products, make ten, or the standard algorithm). Do not skip steps and do not switch methods.
+- Solve every problem carefully. Check each answer by working it backwards or another way before you write it. If you are not completely sure, set "check": true.
+- "workedExamples": 3 to 6 problems copied exactly from the pages, one of each problem type, solved step by step. For each step, "write" is what goes on the paper, and "say" is one sentence the parent can say out loud to guide the child. Make "say" a question or nudge when possible, so the child does the thinking.
+- "studyGuide": one section per problem type. Points are the steps as a numbered recipe ("1. ...", "2. ..."), then one short example.
+- "commonMistakes": name the exact step where kids go wrong (for example "forgets to regroup the tens") and how to spot it.
+- "explainItSimply": explain the method, not definitions.
+- Write math plainly: × for times, ÷ for divide, / for fractions like 3/4, ^ for powers. No LaTeX.`;
 const SYSTEM_ES_LIST = '\nParent-facing fields to write in Spanish: notes, every field of parentBrief, every field of taughtNow, and quiz "why". Topic names stay in the language of the pages.';
 
 const SYSTEM_MORE = `You write extra practice questions for a child, aimed at things they got wrong. You receive the questions or cards they missed.
-Return ONLY one JSON object: {"quiz":[{"type":"mc","q":"","choices":["","","",""],"answer":"","why":"","source":"","check":false,"topic":""}]}
+Return ONLY one JSON object: {"quiz":[{"type":"mc","q":"","choices":["","","",""],"answer":"","why":"","source":"","check":false,"topic":"","steps":[""]}]}
+If the missed items are problems to solve (math or calculations), write new problems of the same kind and difficulty with different numbers, mostly "short" type, each with "steps": 2 to 6 short lines in the same method. Solve each one carefully and check it backwards before writing the answer; set "check": true if unsure. For other items, "steps" is an empty array.
 Reuse the topic (2 to 4 words) of the missed item each question targets. Write 6 NEW questions that test the same ideas in different words or with different numbers (not copies). "mc" has exactly 4 choices and "answer" is the exact text of the correct choice. "why" is one sentence a parent could say out loud. Set "source" to an empty string and "check" to false. Keep it at the child's grade level.`;
 const MORE_ES_LIST = '\nParent-facing field to write in Spanish: "why".';
 
 const SYSTEM_GRADE = `You check a child's finished homework for a parent. You receive photos of a completed worksheet (the child's handwriting is on it) and, when available, reference notes from the child's study pack.
-Return ONLY one JSON object: {"summary":"one friendly sentence for the parent","items":[{"num":"question number or label","q":"the question, shortened","childAnswer":"what the child wrote","status":"right|wrong|unsure","rightAnswer":"","whyWrong":"one plain sentence a parent could say out loud","parentTip":"one short tip for explaining it","topic":"2 to 4 word topic"}]}
+Return ONLY one JSON object: {"summary":"one friendly sentence for the parent","items":[{"num":"question number or label","q":"the question, shortened","childAnswer":"what the child wrote","status":"right|wrong|unsure","rightAnswer":"","whyWrong":"one plain sentence a parent could say out loud","parentTip":"one short tip for explaining it","topic":"2 to 4 word topic","steps":["correct solution, one short line per step"]}]}
 Rules:
 - Only grade answers the child actually wrote. If a question is blank, skip it. If handwriting is hard to read or you are not confident of the correct answer, use status "unsure" and say why in "whyWrong". Never guess.
 - Prefer the reference notes. Otherwise use standard school knowledge for the grade level.
 - For "right" items leave rightAnswer, whyWrong and parentTip empty strings.
 - Be kind and accurate. Do not mark an answer wrong for neatness or spelling unless the worksheet is a spelling test.
+- For math or calculation problems the child got wrong, read the work they wrote and use "whyWrong" to name the exact step where it went off (for example "forgot to carry the 1 into the tens"). Put the correct solution in "steps" (2 to 6 short lines, in the method the worksheet uses). Check your own answer backwards before marking anything wrong. For other items, "steps" is an empty array.
 - Never copy the child's name or any other personal detail from the page into any field.
 - Up to 40 items.`;
 const GRADE_ES_LIST = '\nParent-facing fields to write in Spanish: summary, whyWrong, parentTip. Keep q, childAnswer and rightAnswer in the language of the worksheet.';
@@ -81,17 +100,18 @@ const TEACH_ES_LIST = '\nWrite gotRight, missing, feedback and tryAsking in Span
 const STR = { type: 'STRING' }, BOOL = { type: 'BOOLEAN' }, INT = { type: 'INTEGER' };
 const arr = (items) => ({ type: 'ARRAY', items });
 const obj = (properties, required) => ({ type: 'OBJECT', properties, required: required || Object.keys(properties) });
-const QUIZ_ITEM = obj({ type: { type: 'STRING', enum: ['mc', 'short'] }, q: STR, choices: arr(STR), answer: STR, why: STR, source: STR, check: BOOL, topic: STR }, ['type', 'q', 'answer', 'why', 'topic']);
+const QUIZ_ITEM = obj({ type: { type: 'STRING', enum: ['mc', 'short'] }, q: STR, choices: arr(STR), answer: STR, why: STR, source: STR, check: BOOL, topic: STR, steps: arr(STR) }, ['type', 'q', 'answer', 'why', 'topic']);
 const SCHEMA_PACK = obj({
   title: STR, notes: STR,
   parentBrief: obj({ whatToKnow: arr(STR), explainItSimply: arr(obj({ concept: STR, say: STR, example: STR })), commonMistakes: arr(STR), howSchoolsTeachIt: STR }),
   taughtNow: arr(obj({ topic: STR, oldWay: STR, newWay: STR, tip: STR })),
-  flashcards: arr(obj({ front: STR, back: STR, hint: STR, source: STR, check: BOOL, topic: STR }, ['front', 'back', 'topic'])),
+  workedExamples: arr(obj({ topic: STR, problem: STR, steps: arr(obj({ write: STR, say: STR }, ['write'])), answer: STR, check: BOOL }, ['problem', 'steps', 'answer'])),
+  flashcards: arr(obj({ front: STR, back: STR, hint: STR, source: STR, check: BOOL, topic: STR, steps: arr(STR) }, ['front', 'back', 'topic'])),
   studyGuide: arr(obj({ heading: STR, points: arr(STR) })),
   quiz: arr(QUIZ_ITEM),
 });
 const SCHEMA_MORE = obj({ quiz: arr(QUIZ_ITEM) });
-const SCHEMA_GRADE = obj({ summary: STR, items: arr(obj({ num: STR, q: STR, childAnswer: STR, status: { type: 'STRING', enum: ['right', 'wrong', 'unsure'] }, rightAnswer: STR, whyWrong: STR, parentTip: STR, topic: STR }, ['q', 'childAnswer', 'status'])) });
+const SCHEMA_GRADE = obj({ summary: STR, items: arr(obj({ num: STR, q: STR, childAnswer: STR, status: { type: 'STRING', enum: ['right', 'wrong', 'unsure'] }, rightAnswer: STR, whyWrong: STR, parentTip: STR, topic: STR, steps: arr(STR) }, ['q', 'childAnswer', 'status'])) });
 const SCHEMA_TEACH = obj({ score: INT, gotRight: arr(STR), missing: arr(STR), feedback: STR, tryAsking: STR });
 
 /* ---------- helpers ---------- */
@@ -128,7 +148,8 @@ function cleanQuiz(list, cap) {
   (Array.isArray(list) ? list : []).slice(0, cap).forEach((q) => {
     if (!q || !q.q) return;
     const type = q.type === 'mc' ? 'mc' : 'short';
-    const item = { type, topic: clip(q.topic, 60), q: clip(q.q, 400), answer: clip(q.answer, 300), why: clip(q.why, 400), source: clip(q.source, 200), check: !!q.check };
+    const item = { type, topic: clip(q.topic, 60), q: clip(q.q, 400), answer: clip(q.answer, 300), why: clip(q.why, 400), source: clip(q.source, 200), check: !!q.check, steps: cleanSteps(q.steps) };
+    if (mathMismatch(item.q, item.answer)) item.check = true;
     if (type === 'mc') {
       const ch = [];
       (Array.isArray(q.choices) ? q.choices : []).map((c) => clip(c, 200)).filter(Boolean).forEach((c) => { if (!ch.includes(c)) ch.push(c); });
@@ -137,6 +158,37 @@ function cleanQuiz(list, cap) {
     if (item.answer) out.push(item);
   });
   return out;
+}
+
+function cleanSteps(a) { return (Array.isArray(a) ? a : []).map((s) => clip(s, 200).trim()).filter(Boolean).slice(0, 8); }
+
+/* ---------- arithmetic check ----------
+ * When a question is a plain calculation (for example "What is 34 × 12?" or "1/2 + 1/4 = ?") and the answer is a plain number
+ * or fraction, work it out here too. If the model's answer is wrong, the item is marked CHECK THIS for the parent. */
+function calc(src) {
+  const s = String(src).replace(/×|\u00d7/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/(\d),(?=\d{3}\b)/g, '$1').trim();
+  if (!s || !/^[\d\s+\-*/().^]+$/.test(s) || !/\d/.test(s)) return null;
+  let i = 0;
+  const peek = () => { while (s[i] === ' ') i++; return s[i]; };
+  const number = () => { peek(); const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]); };
+  const atom = () => { const c = peek(); if (c === '(') { i++; const v = expr(); if (peek() !== ')') throw 0; i++; return v; } if (c === '-') { i++; return -atom(); } return number(); };
+  const power = () => { let v = atom(); if (peek() === '^') { i++; v = Math.pow(v, power()); } return v; };
+  const term = () => { let v = power(); for (;;) { const c = peek(); if (c === '*') { i++; v *= power(); } else if (c === '/') { i++; const d = power(); if (d === 0) throw 0; v /= d; } else return v; } };
+  const expr = () => { let v = term(); for (;;) { const c = peek(); if (c === '+') { i++; v += term(); } else if (c === '-') { i++; v -= term(); } else return v; } };
+  try { const v = expr(); return peek() === undefined && Number.isFinite(v) ? v : null; } catch (e) { return null; }
+}
+function answerValue(a) {
+  const t = String(a).trim().replace(/\.$/, '');
+  const mixed = /^(-?\d+)\s+(\d+)\/(\d+)$/.exec(t);
+  if (mixed) return Math.sign(+mixed[1] || 1) * (Math.abs(+mixed[1]) + mixed[2] / mixed[3]);
+  if (!/^[-\d\s.,/]+$/.test(t)) return null;
+  return calc(t);
+}
+function mathMismatch(q, a) {
+  const e = String(q).replace(/^\s*(what is|what's|solve|find|compute|calculate|evaluate|work out)\s*:?\s*/i, '').replace(/\?+\s*$/, '').replace(/=\s*\?*\s*$/, '').replace(/=\s*_+\s*$/, '').trim();
+  const want = calc(e), got = answerValue(a);
+  if (want == null || got == null) return false;
+  return Math.abs(want - got) > 1e-6 * Math.max(1, Math.abs(want));
 }
 
 function cleanPack(raw) {
@@ -152,16 +204,21 @@ function cleanPack(raw) {
       howSchoolsTeachIt: clip(pb.howSchoolsTeachIt, 500),
     },
     taughtNow: (Array.isArray(raw.taughtNow) ? raw.taughtNow : []).slice(0, 4).map((t) => ({ topic: clip(t && t.topic, 60), oldWay: clip(t && t.oldWay, 300), newWay: clip(t && t.newWay, 300), tip: clip(t && t.tip, 250) })).filter((t) => t.oldWay && t.newWay),
-    flashcards: (Array.isArray(raw.flashcards) ? raw.flashcards : []).slice(0, 40).map((c) => ({ topic: clip(c && c.topic, 60), front: clip(c && c.front, 300), back: clip(c && c.back, 400), hint: clip(c && c.hint, 200), source: clip(c && c.source, 200), check: !!(c && c.check) })).filter((c) => c.front && c.back),
+    workedExamples: (Array.isArray(raw.workedExamples) ? raw.workedExamples : []).slice(0, 8).map((x) => ({
+      topic: clip(x && x.topic, 60), problem: clip(x && x.problem, 300), answer: clip(x && x.answer, 200),
+      steps: (Array.isArray(x && x.steps) ? x.steps : []).slice(0, 8).map((st) => (typeof st === 'string' ? { write: clip(st, 200), say: '' } : { write: clip(st && st.write, 200), say: clip(st && st.say, 300) })).filter((st) => st.write),
+      check: !!(x && x.check) || mathMismatch(x && x.problem, x && x.answer),
+    })).filter((x) => x.problem && x.steps.length),
+    flashcards: (Array.isArray(raw.flashcards) ? raw.flashcards : []).slice(0, 50).map((c) => ({ topic: clip(c && c.topic, 60), front: clip(c && c.front, 300), back: clip(c && c.back, 400), hint: clip(c && c.hint, 200), source: clip(c && c.source, 200), check: !!(c && c.check) || mathMismatch(c && c.front, c && c.back), steps: cleanSteps(c && c.steps) })).filter((c) => c.front && c.back),
     studyGuide: (Array.isArray(raw.studyGuide) ? raw.studyGuide : []).slice(0, 12).map((s) => ({ heading: clip(s && s.heading, 120), points: strs(s && s.points, 10, 300) })).filter((s) => s.heading && s.points.length),
-    quiz: cleanQuiz(raw.quiz, 15),
+    quiz: cleanQuiz(raw.quiz, 20),
   };
 }
 
 async function callModel(env, system, parts, schema) {
   const model = env.MODEL || 'gemini-3.5-flash-lite';
   const send = (withSchema) => {
-    const gc = { responseMimeType: 'application/json', maxOutputTokens: 12000 };
+    const gc = { responseMimeType: 'application/json', maxOutputTokens: 24000 };
     if (withSchema && schema) gc.responseSchema = schema;
     return fetch((env.GEMINI_BASE || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
@@ -268,6 +325,8 @@ export default {
         const imgs = Array.isArray(b.images) ? b.images : [];
         if (!imgs.length || imgs.length > MAX_IMAGES) return json({ error: 'bad_images', message: 'Add 1 to ' + MAX_IMAGES + ' pages.' }, 400, cors);
         if (imgs.some((s) => typeof s !== 'string' || s.length > MAX_IMAGE_CHARS)) return json({ error: 'too_big', message: 'A photo is too large.' }, 413, cors);
+        if (imgs.reduce((n, s) => n + s.length, 0) > MAX_TOTAL_IMAGE_CHARS) return json({ error: 'too_big', message: 'Those photos are too large together. Try fewer pages.' }, 413, cors);
+        const isMath = /math/i.test(subject);
         const rid = okId(b.requestId) ? b.requestId : null;
         if (rid) {
           const prev = await usage(env, { op: 'getResult', id: b.installId, rid });
@@ -285,7 +344,7 @@ export default {
         const job = (async () => {
           let pack;
           try {
-            pack = cleanPack(extractJson(await callModel(env, SYSTEM + (es ? LANG_ES + SYSTEM_ES_LIST : ''), content, SCHEMA_PACK)));
+            pack = cleanPack(extractJson(await callModel(env, SYSTEM + (isMath ? MATH_RULES : '') + (es ? LANG_ES + SYSTEM_ES_LIST + ' Keep problems, steps and answers in the language of the pages; write workedExamples "say" in Spanish.' : ''), content, SCHEMA_PACK)));
           } catch (e) {
             console.log('generate failed', String(e && e.message));
             await refund('pack');
@@ -323,7 +382,7 @@ export default {
           const items = (Array.isArray(r.items) ? r.items : []).slice(0, 40).map((x) => ({
             num: clip(x && x.num, 20), q: clip(x && x.q, 250), childAnswer: clip(x && x.childAnswer, 200),
             status: ['right', 'wrong', 'unsure'].includes(x && x.status) ? x.status : 'unsure',
-            rightAnswer: clip(x && x.rightAnswer, 250), whyWrong: clip(x && x.whyWrong, 300), parentTip: clip(x && x.parentTip, 250), topic: clip(x && x.topic, 60),
+            rightAnswer: clip(x && x.rightAnswer, 250), whyWrong: clip(x && x.whyWrong, 300), parentTip: clip(x && x.parentTip, 250), topic: clip(x && x.topic, 60), steps: cleanSteps(x && x.steps),
           })).filter((x) => x.q || x.childAnswer);
           if (!items.length) throw new Error('empty');
           return json({ summary: clip(r.summary, 300), items }, 200, cors);

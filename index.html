@@ -233,6 +233,15 @@ header h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pack .chip.hw{background:#d4f2ec}
 [role=button]:focus-visible,.btn:focus-visible,.tab:focus-visible,.choice:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .stop{margin-top:14px}
+.face{justify-content:safe center}
+.steps{margin:8px 0 0;padding-left:22px;text-align:left;font-size:15px;line-height:1.4}.steps li{margin:3px 0}
+.face .steps{font-size:14px;color:#1f3b35;width:100%;max-width:100%}
+.stepsbox{background:#eef6f4;border:1px solid #c4e6df;border-radius:12px;padding:10px 12px;margin:10px 0 0;text-align:left}.stepsbox b{font-size:13px;color:#0b7566;letter-spacing:.02em}
+.wx{border-top:1px dashed var(--line);padding:14px 0 6px}.wx:first-of-type{border-top:0}
+.wxp{font-size:21px;font-weight:800;line-height:1.3;margin:0 0 2px}
+.wxs{margin:10px 0 8px;padding-left:24px}.wxs li{margin:0 0 10px}.wxs .w{font-weight:700;font-size:17px}.wxs .say{margin:6px 0 0;font-size:14px}
+.wxa{font-size:17px;margin:4px 0 10px}.wxa b{color:var(--teal);font-size:20px}
+.wx .row .btn{min-height:44px;padding:10px;font-size:14.5px}
 </style>
 </head>
 <body>
@@ -429,7 +438,7 @@ function vNew(){
   h+='<label for="dgr">Grade</label><select id="dgr">'+selOpts(GRADES,draft.grade)+'</select>';
   h+='<label for="ddt">Test date (optional)</label><input type="date" id="ddt" value="'+esc(draft.date)+'">';
   h+='<label for="dnt">What is the test on? (optional)</label><input type="text" id="dnt" maxlength="120" placeholder="e.g. fractions, chapter 5" value="'+esc(draft.note)+'"></div>';
-  h+='<div class="card"><h2>Pages</h2><div class="small mute">Add up to 6 pages. Good light, whole page in view.</div>';
+  h+='<div class="card"><h2>Pages</h2><div class="small mute">Add up to 12 pages. Good light, whole page in view.</div>';
   h+='<div class="row" style="margin-top:10px"><button class="btn sec" data-act="cam">Take photo</button><button class="btn sec" data-act="gal">From gallery</button></div>';
   h+='<div class="thumbs">'+draft.pages.map(function(p,i){return '<div><img alt="Page '+(i+1)+'" src="'+p+'"><button data-act="rmpage" data-i="'+i+'" aria-label="Remove page '+(i+1)+'">&times;</button></div>';}).join('')+'</div></div>';
   h+='<button class="btn" data-act="build"'+(draft.pages.length?'':' disabled')+'>Build study pack</button>';
@@ -439,7 +448,7 @@ function vNew(){
 var FLIP='<div class="flipbook" aria-hidden="true"><div class="fb-in"><i class="fb-l"></i><i class="fb-r"></i><i class="fb-p"></i><i class="fb-p" style="--d:.8s"></i><i class="fb-p" style="--d:1.6s"></i></div></div>';
 function vBusy(){
   var B=V.busy||{};
-  return head(B.reconnecting?'Reconnecting…':'Building…')+'<div class="card center" role="status">'+FLIP+'<b>'+(B.reconnecting?'Checking on your pack':'Reading the pages')+'</b><p class="small mute">'+(B.reconnecting?'The connection dropped. Kennari is checking whether your pack finished.':'This takes about 20 to 40 seconds. If you leave the app, your pack will still show up when it is done.')+'</p><button class="btn sec stop" data-act="stopbuild">Stop waiting</button></div>';
+  return head(B.reconnecting?'Reconnecting…':'Building…')+'<div class="card center" role="status">'+FLIP+'<b>'+(B.reconnecting?'Checking on your pack':'Reading the pages')+'</b><p class="small mute">'+(B.reconnecting?'The connection dropped. Kennari is checking whether your pack finished.':'This takes 20 seconds to a minute, longer for many pages. If you leave the app, your pack will still show up when it is done.')+'</p><button class="btn sec stop" data-act="stopbuild">Stop waiting</button></div>';
 }
 
 function mastery(p){return readiness(p).pct;}
@@ -522,15 +531,31 @@ function planCard(p){
   if(!plan.length)return '<div class="card"><div class="linkrow"><div><h2 style="margin-bottom:2px">Test plan</h2><div class="small mute">The test date has passed.</div></div><button class="btn sec" data-act="tab" data-t="plan">Change</button></div></div>';
   return '<div class="card today"><div class="linkrow"><h2>Today\'s plan</h2><button class="btn sec" data-act="tab" data-t="plan">Whole plan</button></div>'+planTasksHtml(p,plan[0],true)+'</div>';
 }
+function stepsHtml(st){return (st&&st.length)?'<ol class="steps">'+st.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ol>':'';}
+function stepsBox(st,label){return (st&&st.length)?'<div class="stepsbox"><b>'+(label||'HOW TO SOLVE IT')+'</b>'+stepsHtml(st)+'</div>':'';}
+function exHtml(p){
+  var ex=p.examples||[];if(!ex.length)return '';
+  V.ex=V.ex||{};
+  var h='<div class="card"><h2>Work it through together</h2><p class="small mute" style="margin-top:0">Problems from the pages, solved one step at a time the way your child\'s class does them. Show a step, say the yellow note, and let your child try before you show the next one.</p>';
+  ex.forEach(function(x,i){
+    var n=Math.min(V.ex[i]||0,x.steps.length),all=x.steps.length,tp=fuzzyTopic(p,x.topic),hasCards=tp&&(p.cards||[]).some(function(c){return c.topic===tp;});
+    h+='<div class="wx"><div class="wxp">'+esc(x.problem)+(x.check?' <span class="chk">CHECK THIS</span>':'')+'</div>'+(x.topic?'<div class="small mute">'+esc(x.topic)+'</div>':'');
+    if(n)h+='<ol class="wxs">'+x.steps.slice(0,n).map(function(st){return '<li><div class="w">'+esc(st.write)+'</div>'+(st.say?'<div class="say">Say: &ldquo;'+esc(st.say)+'&rdquo;</div>':'')+'</li>';}).join('')+'</ol>';
+    if(n>=all)h+='<div class="wxa">Answer: <b>'+esc(x.answer)+'</b></div><div class="row"><button class="btn sec" data-act="exreset" data-i="'+i+'">Start over</button>'+(hasCards?'<button class="btn sec" data-act="drilltopic" data-topic="'+esc(tp)+'">Practice problems</button>':'')+'</div>';
+    else h+='<div class="row" style="margin-top:10px"><button class="btn" data-act="exnext" data-i="'+i+'">'+(n?'Next step':'Show the first step')+' ('+n+'/'+all+')</button><button class="btn sec" data-act="exall" data-i="'+i+'">Show all</button></div>';
+    h+='</div>';
+  });
+  return h+'</div>';
+}
 function tCoach(p){
-  var b=p.brief||{},h=readyCard(p)+planCard(p)+weakCard(p);
+  var b=p.brief||{},h=readyCard(p)+exHtml(p)+planCard(p)+weakCard(p);
   if((b.whatToKnow||[]).length)h+='<div class="card"><h2>What the test likely covers</h2><ul>'+b.whatToKnow.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
   if((b.explainItSimply||[]).length){h+='<div class="card"><h2>Say it like this</h2>';b.explainItSimply.forEach(function(e){h+='<div style="margin:10px 0"><b>'+esc(e.concept)+'</b><div class="say">&ldquo;'+esc(e.say)+'&rdquo;</div>'+(e.example?'<div class="small mute">Example: '+esc(e.example)+'</div>':'')+'</div>';});h+='</div>';}
   if((p.taught||[]).length){h+='<div class="card"><h2>How you learned it vs. how it is taught now</h2>';p.taught.forEach(function(t){h+='<div class="vs">'+(t.topic?'<div class="t">'+esc(t.topic)+'</div>':'')+'<div class="then"><span class="lab">The way you probably learned it</span>'+esc(t.oldWay)+'</div><div class="now"><span class="lab">The way it is taught now</span>'+esc(t.newWay)+'</div>'+(t.tip?'<div class="tip">Bridge: '+esc(t.tip)+'</div>':'')+'</div>';});h+='</div>';}
   else if(b.howSchoolsTeachIt)h+='<div class="card"><h2>The way it may be taught now</h2><p style="margin:0">'+esc(b.howSchoolsTeachIt)+'</p></div>';
   if((b.commonMistakes||[]).length)h+='<div class="card"><h2>Mistakes kids often make</h2><ul>'+b.commonMistakes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
   h+='<button class="btn" data-act="drill">Quiz your child out loud</button><div class="row" style="margin-top:12px"><button class="btn sec" data-act="teachstart">Teach-back</button><button class="btn sec" data-act="hw">Check homework</button></div>';
-  if((p.quiz||[]).length)h+='<button class="btn sec" data-act="printquiz" style="margin-top:12px">&#128424; Print a quiz</button>';
+  h+='<div class="row" style="margin-top:12px">'+((p.guide||[]).length||(p.examples||[]).length?'<button class="btn sec" data-act="printguide">&#128424; Study guide</button>':'')+((p.quiz||[]).length?'<button class="btn sec" data-act="printquiz">&#128424; Quiz</button>':'')+'</div>';
   return h;
 }
 function tHwPack(p){
@@ -554,8 +579,8 @@ function cardHtml(c,flipped,o){
   o=o||{};function sz(t){return t.length>110?' l':(t.length>55?' m':'');}var fcl=sz(c.front),bcl=sz(c.back);
   return '<div class="deck"><div class="fc'+(flipped?' flip':'')+'" data-act="fcflip" role="button" tabindex="0" aria-label="Flash card. '+(flipped?'Answer: '+esc(c.back):'Question: '+esc(c.front))+'. Press to flip.">'+'<div class="fc-in">'
    +'<div class="face front'+fcl+'"><span class="lab">QUESTION</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.front)+'</div>'+(c.hint&&!o.drill?'<div class="fhint" id="fchint"><b>Hint:</b> '+esc(c.hint)+'</div>':'')+(o.speak?'<button class="rd" data-act="speak" data-t="'+esc(c.front)+'">&#128266; Read aloud</button>':'')+'<span class="tap" aria-hidden="true">Tap to flip</span></div>'
-   +'<div class="face back'+bcl+'"><span class="lab">ANSWER</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.back)+'</div>'
-   +(c.hint?'<div class="sub">'+(o.drill?'If they are stuck: ':'Hint: ')+esc(c.hint)+'</div>':'')
+   +'<div class="face back'+(c.steps&&c.steps.length?' l':bcl)+'"><span class="lab">ANSWER</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.back)+'</div>'+stepsHtml(c.steps)
+   +(c.hint&&!(c.steps&&c.steps.length)?'<div class="sub">'+(o.drill?'If they are stuck: ':'Hint: ')+esc(c.hint)+'</div>':'')
    +(c.source?'<div class="srcline">From the page: &ldquo;'+esc(c.source)+'&rdquo;</div>':'')+'</div></div></div></div>';
 }
 function tCards(p){
@@ -575,7 +600,7 @@ function tCards(p){
 /* ---------- study guide ---------- */
 var PENS=[['y','Yellow'],['g','Green'],['p','Pink'],['s','Strike out'],['e','Eraser']];
 function tGuide(p){
-  var g=p.guide||[];if(!g.length)return '<div class="card mute">No study guide sections were found on those pages.</div>';
+  var g=p.guide||[];if(!g.length)return '<div class="card mute">No study guide sections were found on those pages.</div>'+((p.examples||[]).length?'<button class="btn sec" data-act="printguide">&#128424; Print the worked examples</button>':'');
   p.marks=p.marks||{};p.mynotes=p.mynotes||{};V.tool=V.tool||'y';
   var h='<div class="tools"><div class="tl small mute">Pick a pen, then tap any line. Tap again to undo.</div><div class="pens">'+PENS.map(function(m){return '<button class="pen pen-'+m[0]+(V.tool===m[0]?' on':'')+'" data-act="pen" data-p="'+m[0]+'" aria-pressed="'+(V.tool===m[0])+'"><i></i>'+m[1]+'</button>';}).join('')+'</div></div>';
   g.forEach(function(s,i){
@@ -584,7 +609,7 @@ function tGuide(p){
     (p.mynotes[i]||[]).forEach(function(t,j){h+='<div class="ln mine"><span class="t">'+esc(t)+'</span><button class="x" data-act="delnote" data-i="'+i+'" data-j="'+j+'" aria-label="Remove note">&times;</button></div>';});
     h+='<button class="addnote" data-act="addnote" data-i="'+i+'">+ Add my own note</button></div>';
   });
-  h+='<button class="btn sec" data-act="clearmarks">Clear all marks</button>';
+  h+='<div class="row"><button class="btn sec" data-act="clearmarks">Clear all marks</button><button class="btn sec" data-act="printguide">&#128424; Print it</button></div>';
   return h;
 }
 
@@ -656,15 +681,15 @@ function refreshAllReminders(){st.packs.forEach(function(p){if(p.reminder&&p.rem
 
 /* ---------- weak spots ---------- */
 function weakList(p){
-  var w=[];(p.cards||[]).forEach(function(c){if((c.miss||0)>0&&(c.box||0)<2)w.push({type:'card',id:c.id,q:c.front,a:c.back,hint:c.hint});});
-  (p.quiz||[]).forEach(function(q){if(q.missed)w.push({type:'quiz',id:q.id,q:q.q,a:q.answer,hint:q.why});});
+  var w=[];(p.cards||[]).forEach(function(c){if((c.miss||0)>0&&(c.box||0)<2)w.push({type:'card',id:c.id,q:c.front,a:c.back,hint:c.hint,steps:c.steps});});
+  (p.quiz||[]).forEach(function(q){if(q.missed)w.push({type:'quiz',id:q.id,q:q.q,a:q.answer,hint:q.why,steps:q.steps});});
   return w;
 }
 function tWeak(p){
   var w=weakList(p);
   if(!w.length)return '<div class="card mute">Nothing here yet. Anything your child misses in the out-loud quiz, practice quiz or homework check will collect here.</div>';
   var h='<button class="btn" data-act="more" style="margin-bottom:12px">Make more practice like these</button>';
-  w.forEach(function(x){h+='<div class="card"><b>'+esc(x.q)+'</b><div style="margin-top:6px">'+esc(x.a)+'</div>'+(x.hint?'<div class="small mute" style="margin-top:6px">'+esc(x.hint)+'</div>':'')+'</div>';});
+  w.forEach(function(x){h+='<div class="card"><b>'+esc(x.q)+'</b><div style="margin-top:6px">'+esc(x.a)+'</div>'+(x.hint?'<div class="small mute" style="margin-top:6px">'+esc(x.hint)+'</div>':'')+stepsBox(x.steps)+'</div>';});
   if(w.some(function(x){return x.type==='card';}))h+='<button class="btn sec" data-act="drillweak">Quiz out loud on weak spots only</button>';
   return h;
 }
@@ -721,9 +746,9 @@ function vTake(){
   h+='<div class="qsheet"><div class="big">'+esc(q.q)+(q.check?'<span class="chk">CHECK</span>':'')+'</div>';
   if(q.type==='mc'&&ch){
     ch.forEach(function(c,i){var cls='choice c'+(i%4);if(T.pick!=null){if(c===q.answer)cls+=' ok';else if(i===T.pick)cls+=' no';}h+='<button class="'+cls+'" data-act="pick" data-i="'+i+'"'+(T.pick!=null?' disabled':'')+'><b class="ltr">'+'ABCDEF'.charAt(i)+'</b><span>'+esc(c)+'</span></button>';});
-  }else if(T.pick==null){h+='<p class="mute small">Have your child say or write the answer, then reveal it.</p><button class="btn sec" data-act="pickshort">Show answer</button>';}
-  else{h+='<div class="say"><b>'+esc(q.answer)+'</b></div><div class="row"><button class="btn bad" data-act="shortmiss">Missed</button><button class="btn good" data-act="shortgot">Got it</button></div>';}
-  if(T.pick!=null&&q.type==='mc'&&ch){var ok=T.pick>=0&&ch[T.pick]===q.answer;h+='<div class="say" role="status">'+(ok?'<b style="color:var(--good)">'+PRAISE[T.i%PRAISE.length]+'</b> ':'<b style="color:var(--bad)">Not quite.</b> Answer: '+esc(q.answer)+'. ')+esc(q.why)+'</div>'+(q.source?'<div class="src">From the page: &ldquo;'+esc(q.source)+'&rdquo;</div>':'')+'<button class="btn" data-act="nextq" style="margin-top:10px">'+(T.i+1>=T.list.length?'See my report card':'Next')+'</button>';}
+  }else if(T.pick==null){h+='<p class="mute small">Have your child work it out on paper or say the answer, then reveal it.</p><button class="btn sec" data-act="pickshort">Show answer</button>';}
+  else{h+='<div class="say"><b>'+esc(q.answer)+'</b></div>'+stepsBox(q.steps)+'<div class="row" style="margin-top:10px"><button class="btn bad" data-act="shortmiss">Missed</button><button class="btn good" data-act="shortgot">Got it</button></div>';}
+  if(T.pick!=null&&q.type==='mc'&&ch){var ok=T.pick>=0&&ch[T.pick]===q.answer;h+='<div class="say" role="status">'+(ok?'<b style="color:var(--good)">'+PRAISE[T.i%PRAISE.length]+'</b> ':'<b style="color:var(--bad)">Not quite.</b> Answer: '+esc(q.answer)+'. ')+esc(q.why)+'</div>'+stepsBox(q.steps)+(q.source?'<div class="src">From the page: &ldquo;'+esc(q.source)+'&rdquo;</div>':'')+'<button class="btn" data-act="nextq" style="margin-top:10px">'+(T.i+1>=T.list.length?'See my report card':'Next')+'</button>';}
   else if(T.pick!=null&&q.why){h+='<div class="say">'+esc(q.why)+'</div>';}
   h+='</div>';return h;
 }
@@ -786,8 +811,8 @@ function vSettings(){
 function shrink(file,max){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.8));};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('bad image'));};im.src=u;});}
 async function addFiles(files){
   for(var i=0;i<files.length;i++){
-    if(draft.pages.length>=6){toast('Six pages is the maximum.');break;}
-    try{draft.pages.push(await shrink(files[i],1600));}catch(e){toast('Could not read one of those photos.');}
+    if(draft.pages.length>=12){toast('Twelve pages is the maximum.');break;}
+    try{draft.pages.push(await shrink(files[i],draft.pages.length>=6?1400:1600));}catch(e){toast('Could not read one of those photos.');}
   }
   syncDraftFields();if(V.name==='new')render();
 }
@@ -810,8 +835,8 @@ var BUILD=null;
 function addPackFromResult(raw,meta){
   var id=uid();
   var pack={id:id,created:Date.now(),title:raw.title,subject:meta.subject,grade:meta.grade,testDate:meta.date||'',notes:raw.notes||'',brief:raw.parentBrief||{},guide:raw.studyGuide||[],
-    taught:raw.taughtNow||[],kid:kidById(meta.kid)?meta.kid:(curKid()||{}).id,lang:meta.lang||'en',
-    cards:(raw.flashcards||[]).map(function(c,i){return {id:'c'+i,topic:c.topic||'',front:c.front,back:c.back,hint:c.hint,source:c.source,check:!!c.check,box:0,due:0,miss:0};}),
+    taught:raw.taughtNow||[],kid:kidById(meta.kid)?meta.kid:(curKid()||{}).id,lang:meta.lang||'en',examples:raw.workedExamples||[],
+    cards:(raw.flashcards||[]).map(function(c,i){return {id:'c'+i,topic:c.topic||'',front:c.front,back:c.back,hint:c.hint,source:c.source,check:!!c.check,steps:c.steps||[],box:0,due:0,miss:0};}),
     quiz:(raw.quiz||[]).map(function(q){q.id='q'+uid();q.missed=false;return q;}),planDone:{}};
   st.packs.push(pack);save();return pack;
 }
@@ -886,7 +911,7 @@ async function more(){
 
 /* ---------- homework check ---------- */
 function packRef(p){if(!p)return '';return ((p.guide||[]).map(function(g){return g.heading+': '+g.points.join('; ');}).join('\n')+'\n'+(p.cards||[]).map(function(c){return c.front+' = '+c.back;}).join('\n')).slice(0,6000);}
-function hwWeakItem(it){return {id:'h'+uid(),type:'short',topic:it.topic||'',q:it.q||('Question '+it.num),answer:it.rightAnswer||'Check the worksheet',why:[it.whyWrong,it.parentTip].filter(Boolean).join(' '),source:'',check:!it.rightAnswer,missed:true,seen:true,hw:true};}
+function hwWeakItem(it){return {id:'h'+uid(),type:'short',topic:it.topic||'',q:it.q||('Question '+it.num),answer:it.rightAnswer||'Check the worksheet',why:[it.whyWrong,it.parentTip].filter(Boolean).join(' '),source:'',check:!it.rightAnswer,steps:it.steps||[],missed:true,seen:true,hw:true};}
 function startHw(packId){
   var k=curKid()||{},p=packId?getPack(packId):null;
   V={name:'hw',id:p?p.id:null,tab:'coach',hw:{pages:[],packId:p?p.id:'',subject:p?p.subject:(k.lastSubject||'Math'),grade:p?p.grade:(k.grade||'4'),from:p?'pack':'home'}};render();
@@ -936,7 +961,7 @@ function vHw(){
   if(c.wrong)h2+='<div class="say">When you save, the missed answers go into Weak spots for practice. Tap &ldquo;Actually correct&rdquo; if Kennari got one wrong.</div>';
   ['wrong','unsure'].forEach(function(s){H.items.forEach(function(it,i){if(it.status!==s)return;
     h2+='<div class="card hwi '+(s==='wrong'?'bad':'unsure')+'"><span class="st">'+(s==='wrong'?'&#10007; Missed':'? Not sure')+'</span><b>'+esc((it.num?it.num+'. ':'')+(it.q||'Question'))+'</b>'+(it.topic?'<div class="small mute">'+esc(it.topic)+'</div>':'')+
-      '<div class="ans">They wrote: <b style="color:var(--ink)">'+esc(it.childAnswer||'(blank)')+'</b></div>'+(it.rightAnswer?'<div class="ans">Right answer: <b>'+esc(it.rightAnswer)+'</b></div>':'')+(it.whyWrong?'<div>'+esc(it.whyWrong)+'</div>':'')+(it.parentTip?'<div class="say">'+esc(it.parentTip)+'</div>':'')+
+      '<div class="ans">They wrote: <b style="color:var(--ink)">'+esc(it.childAnswer||'(blank)')+'</b></div>'+(it.rightAnswer?'<div class="ans">Right answer: <b>'+esc(it.rightAnswer)+'</b></div>':'')+(it.whyWrong?'<div>'+esc(it.whyWrong)+'</div>':'')+(it.parentTip?'<div class="say">'+esc(it.parentTip)+'</div>':'')+stepsBox(it.steps)+
       (s==='wrong'?'<button class="btn sec" data-act="hwflip" data-i="'+i+'" data-to="right" style="margin-top:8px">Actually correct</button>':'<div class="row" style="margin-top:8px"><button class="btn sec" data-act="hwflip" data-i="'+i+'" data-to="right">They got it right</button><button class="btn sec" data-act="hwflip" data-i="'+i+'" data-to="wrong">They got it wrong</button></div>')+'</div>';});});
   if(c.right){h2+='<div class="card hwi good"><span class="st">&#10003; Right</span>';H.items.forEach(function(it,i){if(it.status==='right')h2+='<div class="hwline"><b>&#10003;</b><span>'+esc((it.num?it.num+'. ':'')+(it.q||'')+(it.childAnswer?' — '+it.childAnswer:''))+'</span></div>';});h2+='</div>';}
   return h2+'<button class="btn" data-act="hwdone"'+(n?'':' disabled')+'>Save this check</button>';
@@ -1068,11 +1093,12 @@ function sharePack(p){
   shareFile('kennari-'+slug+'.json',JSON.stringify({kennari:'pack',v:1,pack:c}),null,'application/json','Kennari study pack: '+p.title);
 }
 var SAFE_ID=/^[A-Za-z0-9_-]{1,64}$/,SAFE_COL=/^#[0-9a-fA-F]{6}$/;
+function stepsOf(a){return (Array.isArray(a)?a:[]).filter(function(x){return typeof x==='string'&&x;}).slice(0,8).map(function(x){return x.slice(0,200);});}
 function cleanCardsQuiz(p){
   var s=function(x,n){return String(x==null?'':x).slice(0,n);};
-  p.cards=(Array.isArray(p.cards)?p.cards:[]).filter(function(c){return c&&c.front&&c.back;}).map(function(c){return {id:SAFE_ID.test(c.id)?c.id:'c'+uid(),topic:s(c.topic,60),front:s(c.front,300),back:s(c.back,400),hint:s(c.hint,200),source:s(c.source,200),check:!!c.check,box:Math.max(0,Math.min(3,+c.box||0)),due:+c.due||0,miss:Math.max(0,+c.miss||0)};});
+  p.cards=(Array.isArray(p.cards)?p.cards:[]).filter(function(c){return c&&c.front&&c.back;}).map(function(c){return {id:SAFE_ID.test(c.id)?c.id:'c'+uid(),topic:s(c.topic,60),front:s(c.front,300),back:s(c.back,400),hint:s(c.hint,200),source:s(c.source,200),check:!!c.check,steps:stepsOf(c.steps),box:Math.max(0,Math.min(3,+c.box||0)),due:+c.due||0,miss:Math.max(0,+c.miss||0)};});
   var seen={};p.cards.forEach(function(c){if(seen[c.id])c.id='c'+uid();seen[c.id]=1;});
-  p.quiz=(Array.isArray(p.quiz)?p.quiz:[]).filter(function(q){return q&&q.q&&q.answer;}).map(function(q){var o={id:SAFE_ID.test(q.id)?q.id:'q'+uid(),type:q.type==='mc'&&Array.isArray(q.choices)?'mc':'short',topic:s(q.topic,60),q:s(q.q,400),answer:s(q.answer,300),why:s(q.why,400),source:s(q.source,200),check:!!q.check,missed:!!q.missed,seen:!!q.seen};if(q.hw)o.hw=true;if(q.extra)o.extra=true;if(o.type==='mc'){o.choices=q.choices.slice(0,6).map(function(c){return s(c,200);});if(o.choices.indexOf(o.answer)<0)o.type='short',delete o.choices;}return o;});
+  p.quiz=(Array.isArray(p.quiz)?p.quiz:[]).filter(function(q){return q&&q.q&&q.answer;}).map(function(q){var o={id:SAFE_ID.test(q.id)?q.id:'q'+uid(),type:q.type==='mc'&&Array.isArray(q.choices)?'mc':'short',topic:s(q.topic,60),q:s(q.q,400),answer:s(q.answer,300),why:s(q.why,400),source:s(q.source,200),check:!!q.check,steps:stepsOf(q.steps),missed:!!q.missed,seen:!!q.seen};if(q.hw)o.hw=true;if(q.extra)o.extra=true;if(o.type==='mc'){o.choices=q.choices.slice(0,6).map(function(c){return s(c,200);});if(o.choices.indexOf(o.answer)<0)o.type='short',delete o.choices;}return o;});
   var sq={};p.quiz.forEach(function(q){if(sq[q.id])q.id='q'+uid();sq[q.id]=1;});
 }
 function cleanPackImport(p,kidId){
@@ -1083,6 +1109,7 @@ function cleanPackImport(p,kidId){
   var A=function(x){return Array.isArray(x)?x:[];},strs=function(x,n){return A(x).filter(function(y){return typeof y==='string';}).map(function(y){return s(y,n);});},b=p.brief&&typeof p.brief==='object'?p.brief:{};
   o.brief={whatToKnow:strs(b.whatToKnow,400),explainItSimply:A(b.explainItSimply).filter(function(e){return e&&e.concept;}).map(function(e){return {concept:s(e.concept,100),say:s(e.say,500),example:s(e.example,300)};}),commonMistakes:strs(b.commonMistakes,300),howSchoolsTeachIt:s(b.howSchoolsTeachIt,500)};
   o.guide=A(p.guide).filter(function(g){return g&&g.heading;}).map(function(g){return {heading:s(g.heading,120),points:strs(g.points,300)};});
+  o.examples=A(p.examples).filter(function(x){return x&&x.problem&&Array.isArray(x.steps);}).slice(0,8).map(function(x){return {topic:s(x.topic,60),problem:s(x.problem,300),answer:s(x.answer,200),check:!!x.check,steps:x.steps.filter(function(t){return t&&t.write;}).slice(0,8).map(function(t){return {write:s(t.write,200),say:s(t.say,300)};})};}).filter(function(x){return x.steps.length;});
   o.taught=A(p.taught).filter(function(t){return t&&t.oldWay&&t.newWay;}).map(function(t){return {topic:s(t.topic,60),oldWay:s(t.oldWay,300),newWay:s(t.newWay,300),tip:s(t.tip,250)};});
   if(p.kind==='hw'){o.kind='hw';o.summary=s(p.summary,300);}
   if(p.sample)o.sample=true;
@@ -1116,29 +1143,78 @@ function loadJsPdf(){
 var PDFMAP={'−':'-','≤':'<=','≥':'>=','≠':'not =','√':'sqrt','π':'pi','≈':'about',' ':' ','′':"'",'″':'"','→':'->','←':'<-'};
 var WINANSI='€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 function pdfSafe(s){return String(s==null?'':s).replace(/[^\x00-\xff]/g,function(c){return PDFMAP[c]!=null?PDFMAP[c]:(WINANSI.indexOf(c)>=0?c:'?');});}
+function slugOf(t,d){return String(t).replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||d;}
+function isMathPack(p){return /math/i.test(p.subject||'')||(p.examples||[]).length>0;}
+// Simple page writer for the printouts: wraps text, starts new pages, can highlight a line.
+function pdfWriter(lib,title){
+  var doc=new lib.jsPDF({unit:'pt',format:'letter'}),W=612,H=792,M=54,o={doc:doc,y:M,W:W,M:M};
+  o.need=function(h){if(o.y+h>H-M){foot();doc.addPage();o.y=M;}};
+  function foot(){doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(150);doc.text(pdfSafe(title+'  ·  Made with Kennari. Check answers against the page.'),M,H-28);doc.setTextColor(0);}
+  o.text=function(t,size,style,indent,opt){
+    opt=opt||{};doc.setFont('helvetica',style||'normal');doc.setFontSize(size);doc.setTextColor.apply(doc,opt.color||[0,0,0]);
+    var x=M+(indent||0),lines=doc.splitTextToSize(pdfSafe(t),W-2*M-(indent||0)),lh=size*1.3;
+    o.need(lines.length*lh);
+    lines.forEach(function(ln,i){var yy=o.y+i*lh;
+      if(opt.mark&&opt.mark!=='s'){var c={y:[255,236,120],g:[170,232,180],p:[255,196,222]}[opt.mark];if(c){doc.setFillColor(c[0],c[1],c[2]);doc.rect(x-2,yy+size*.12,doc.getTextWidth(ln)+4,size*1.08,'F');}}
+      doc.text(ln,x,yy+size);
+      if(opt.mark==='s'){doc.setDrawColor(229,83,75);doc.setLineWidth(1.2);doc.line(x,yy+size*.68,x+doc.getTextWidth(ln),yy+size*.68);}
+    });
+    o.y+=lines.length*lh;doc.setTextColor(0);
+  };
+  o.gap=function(n){o.y+=n;};
+  o.page=function(){foot();doc.addPage();o.y=M;};
+  o.heading=function(t){o.need(40);o.gap(10);o.text(t,14,'bold');doc.setDrawColor(220);doc.setLineWidth(.8);doc.line(M,o.y+3,W-M,o.y+3);o.gap(10);};
+  o.box=function(h,label){o.need(h+4);doc.setDrawColor(200);doc.setLineWidth(.7);doc.roundedRect(M+18,o.y,W-2*M-18,h,6,6);if(label){doc.setFontSize(8);doc.setTextColor(160);doc.text(label,M+26,o.y+12);doc.setTextColor(0);}o.y+=h+6;};
+  o.lines=function(n){for(var i=0;i<n;i++){o.need(24);doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+18,o.y+20,W-M,o.y+20);o.y+=24;}};
+  o.finish=function(){foot();return doc.output('datauristring').split(',')[1];};
+  return o;
+}
 async function printQuiz(p){
   if(!p||!(p.quiz||[]).length)return;
   var lib;try{lib=await loadJsPdf();}catch(e){toast('Printing is not available right now.');return;}
   toast('Making the printable quiz…');
-  var doc=new lib.jsPDF({unit:'pt',format:'letter'}),W=612,H=792,M=54,y=M,qs=shuffle(p.quiz).slice(0,15);
-  function need(h){if(y+h>H-M){doc.addPage();y=M;}}
-  function text(t,size,bold,indent){doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);var lines=doc.splitTextToSize(pdfSafe(t),W-2*M-(indent||0));need(lines.length*size*1.25);doc.text(lines,M+(indent||0),y+size);y+=lines.length*size*1.25;}
-  text(p.title,18,true);y+=4;
-  text('Name: ______________________________     Date: ______________',11,false);y+=14;
-  var key=[];
+  var math=isMathPack(p),w=pdfWriter(lib,p.title),qs=shuffle(p.quiz).slice(0,15),key=[];
+  w.text(p.title,18,'bold');w.gap(4);
+  w.text('Name: ______________________________     Date: ______________',11);w.gap(6);
+  if(math)w.text('Show your work in the box under each problem.',10,'italic',0,{color:[110,110,110]});
+  w.gap(8);
   qs.forEach(function(q,i){
-    var ch=q.type==='mc'?shuffle(q.choices||[]):null;
-    need(70);text((i+1)+'. '+q.q,12,true);y+=4;
-    if(ch){ch.forEach(function(c,j){text('ABCD'.charAt(j)+')  '+c,11,false,18);if(c===q.answer)key.push((i+1)+'. '+'ABCD'.charAt(j)+') '+c);});}
-    else{key.push((i+1)+'. '+q.answer);need(40);doc.setDrawColor(180);doc.line(M+18,y+22,W-M,y+22);doc.line(M+18,y+44,W-M,y+44);y+=48;}
-    y+=12;
+    var ch=q.type==='mc'?shuffle(q.choices||[]):null,problem=math&&((q.steps&&q.steps.length)||q.type==='short');
+    w.need(problem?150:70);w.text((i+1)+'. '+q.q,12.5,'bold');w.gap(4);
+    var ans=q.answer;
+    if(ch){ch.forEach(function(c,j){w.text('ABCD'.charAt(j)+')  '+c,11,'normal',18);if(c===q.answer)ans='ABCD'.charAt(j)+') '+c;});}
+    if(problem)w.box(ch?70:105,'Work');else if(!ch)w.lines(2);
+    key.push({n:i+1,a:ans,steps:q.steps||[]});
+    w.gap(10);
   });
-  doc.addPage();y=M;text('Answer key: '+p.title,16,true);y+=8;
-  key.forEach(function(k){text(k,11,false);y+=2;});
-  doc.setFontSize(8);doc.setTextColor(150);doc.text(pdfSafe('Made with Kennari. Check answers against the page.'),M,H-30);
-  var b64=doc.output('datauristring').split(',')[1];
-  var slug=String(p.title).replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'quiz';
-  shareFile('kennari-quiz-'+slug+'.pdf',null,b64,'application/pdf','Printable quiz: '+p.title);
+  w.page();w.text('Answer key: '+p.title,16,'bold');w.gap(8);
+  key.forEach(function(k){w.text(k.n+'. '+k.a,11.5,'bold');k.steps.forEach(function(st,j){w.text((j+1)+') '+st,10,'normal',18,{color:[60,60,60]});});w.gap(6);});
+  shareFile('kennari-quiz-'+slugOf(p.title,'quiz')+'.pdf',null,w.finish(),'application/pdf','Printable quiz: '+p.title);
+}
+async function printGuide(p){
+  if(!p)return;
+  var lib;try{lib=await loadJsPdf();}catch(e){toast('Printing is not available right now.');return;}
+  toast('Making the printable study guide…');
+  var b=p.brief||{},w=pdfWriter(lib,p.title),kid=kidById(p.kid)||{};
+  w.text('Study guide: '+p.title,18,'bold');w.gap(2);
+  w.text([p.subject,p.grade?'Grade '+p.grade:'',p.testDate?'Test '+new Date(p.testDate+'T00:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}):'',kid.name&&kid.name!=='My child'?kid.name:''].filter(Boolean).join('  ·  '),10.5,'normal',0,{color:[110,110,110]});
+  if((b.whatToKnow||[]).length){w.heading('What the test likely covers');b.whatToKnow.forEach(function(x){w.text('•  '+x,11,'normal',6);w.gap(2);});}
+  if((p.examples||[]).length){
+    w.heading('Work it through: step by step');
+    p.examples.forEach(function(x){
+      w.need(80);w.text(x.problem,13,'bold');w.gap(3);
+      x.steps.forEach(function(st,j){w.text((j+1)+'.  '+st.write,11.5,'normal',10);if(st.say)w.text('Say: "'+st.say+'"',9.5,'italic',28,{color:[100,100,100]});w.gap(3);});
+      w.text('Answer: '+x.answer,11.5,'bold',10,{color:[11,117,102]});w.gap(10);
+    });
+  }
+  (p.guide||[]).forEach(function(g,i){
+    w.heading(g.heading);
+    g.points.forEach(function(x,j){w.text('•  '+x,11,'normal',6,{mark:(p.marks||{})[i+'-'+j]});w.gap(2);});
+    ((p.mynotes||{})[i]||[]).forEach(function(t){w.text('My note: '+t,11,'italic',6,{color:[43,79,216]});w.gap(2);});
+  });
+  if((b.explainItSimply||[]).length){w.heading('Say it like this');b.explainItSimply.forEach(function(e){w.need(50);w.text(e.concept,11.5,'bold');w.text('"'+e.say+'"',11,'normal',8);if(e.example)w.text('Example: '+e.example,10,'italic',8,{color:[100,100,100]});w.gap(6);});}
+  if((b.commonMistakes||[]).length){w.heading('Mistakes kids often make');b.commonMistakes.forEach(function(x){w.text('•  '+x,11,'normal',6);w.gap(2);});}
+  shareFile('kennari-study-guide-'+slugOf(p.title,'guide')+'.pdf',null,w.finish(),'application/pdf','Study guide: '+p.title);
 }
 
 /* ---------- kids ---------- */
@@ -1225,6 +1301,10 @@ document.addEventListener('click',async function(e){
   else if(a==='nextq'){V.take.i++;V.take.pick=null;render();}
   else if(a==='more')more();
   else if(a==='printquiz')printQuiz(p);
+  else if(a==='printguide')printGuide(p);
+  else if(a==='exnext'){var xi=+b.getAttribute('data-i');V.ex=V.ex||{};V.ex[xi]=(V.ex[xi]||0)+1;rerenderKeep();}
+  else if(a==='exall'){var xa=+b.getAttribute('data-i');V.ex=V.ex||{};V.ex[xa]=99;rerenderKeep();}
+  else if(a==='exreset'){V.ex=V.ex||{};V.ex[+b.getAttribute('data-i')]=0;rerenderKeep();}
   else if(a==='delcard'){if(await ask('Delete this card?','It will be removed from the flash cards and the out-loud quiz.','Delete',true)){p.cards=p.cards.filter(function(c){return c.id!==b.getAttribute('data-id');});save();render();}}
   else if(a==='editcard'){var c=p.cards.filter(function(x){return x.id===b.getAttribute('data-id');})[0];if(!c)return;var ev=await sheet({title:'Edit card',fields:[{id:'f',label:'Question (front)',type:'textarea',value:c.front,max:300},{id:'k',label:'Answer (back)',type:'textarea',value:c.back,max:400},{id:'h',label:'Hint (optional)',value:c.hint||'',max:200}],ok:'Save'});if(ev){if(ev.f.trim())c.front=ev.f.trim();if(ev.k.trim())c.back=ev.k.trim();c.hint=ev.h.trim();c.check=false;save();render();}}
   else if(a==='export')exportBackup();
@@ -1234,12 +1314,13 @@ document.addEventListener('click',async function(e){
 async function packMenu(p){
   if(!p)return;
   var acts=[{label:'Rename pack',val:'rename',icon:'&#9998;'}];
-  if(p.kind!=='hw'){acts.push({label:'Share this pack',val:'share',icon:'&#8679;'});if((p.quiz||[]).length)acts.push({label:'Print a quiz (PDF)',val:'print',icon:'&#128424;'});acts.push({label:'Test date and plan',val:'plan',icon:'&#128197;'});}
+  if(p.kind!=='hw'){acts.push({label:'Share this pack',val:'share',icon:'&#8679;'});if((p.guide||[]).length||(p.examples||[]).length)acts.push({label:'Print the study guide (PDF)',val:'printguide',icon:'&#128424;'});if((p.quiz||[]).length)acts.push({label:'Print a quiz (PDF)',val:'print',icon:'&#128424;'});acts.push({label:'Test date and plan',val:'plan',icon:'&#128197;'});}
   acts.push({label:'Delete this pack',val:'del',icon:'&#128465;',danger:true});
   var v=await sheet({title:p.title,actions:acts});
   if(v==='rename'){var r=await sheet({title:'Rename pack',fields:[{id:'t',label:'Name',value:p.title,max:80}],ok:'Save'});if(r&&r.t.trim()){p.title=r.t.trim().slice(0,80);save();render();if(p.reminder&&p.reminder.on)scheduleReminders(p,false);}}
   else if(v==='share')sharePack(p);
   else if(v==='print')printQuiz(p);
+  else if(v==='printguide')printGuide(p);
   else if(v==='plan'){V={name:'pack',id:p.id,tab:'plan'};render();}
   else if(v==='del'){if(await ask('Delete this pack?','"'+p.title+'" and its progress will be removed. This cannot be undone.','Delete',true)){cancelReminders(p);st.packs=st.packs.filter(function(x){return x.id!==p.id;});save();V={name:'home'};render();}}
 }
@@ -1293,6 +1374,9 @@ function makeSample(){
    {type:'short',q:'What do you call the bottom number of a fraction?',answer:'Denominator',why:'It names how many equal parts make the whole.',source:'',check:false},
    {type:'mc',q:'2/5 + 1/5 equals?',choices:['3/10','3/5','2/5','1/5'],answer:'3/5',why:'Same bottoms, so add the tops and keep the bottom.',source:'',check:false}];
   q.forEach(function(x,i){x.id='q'+i;x.missed=false;x.topic=['Adding fractions','Comparing and simplifying','Parts of a fraction','Adding fractions'][i];});
+  q[0].steps=['The bottoms are both 3, so they already match.','Add the tops: 1 + 1 = 2.','Keep the bottom: 2/3.'];
+  q[3].steps=['The bottoms are both 5.','Add the tops: 2 + 1 = 3.','Keep the bottom: 3/5.'];
+  var cs={2:['Bottoms are 2 and 4. 2 goes into 4.','Change 1/2 into 2/4 (times top and bottom by 2).','Add the tops: 2/4 + 1/4 = 3/4.'],3:['Bottoms are 3 and 6. 3 goes into 6.','Change 2/3 into 4/6 (times top and bottom by 2).','Add the tops: 4/6 + 1/6 = 5/6.'],4:['Find a bottom both go into: 12.','3/4 = 9/12 and 2/3 = 8/12.','9 is more than 8, so 3/4 is bigger.'],5:['Find a number that goes into 4 and 8: 4.','4 ÷ 4 = 1 and 8 ÷ 4 = 2.','So 4/8 = 1/2.']};
   return {id:'sample',sample:true,created:Date.now(),title:'Sample: Adding fractions',subject:'Math',grade:'4',testDate:'',
    notes:'This is a sample so you can look around. It did not come from your photos and did not use a free pack.',
    brief:{whatToKnow:['Adding fractions that have the same bottom number, then different bottom numbers.','What the numerator and denominator mean.','Simplifying a fraction to its smallest form.'],
@@ -1303,10 +1387,12 @@ function makeSample(){
    guide:[{heading:'Key ideas',points:['The denominator is the bottom number.','The numerator is the top number.','Fractions can only be added when the bottoms match.']},
     {heading:'Steps for adding fractions',points:['Look at the bottoms. Are they the same?','If not, find a number both bottoms go into.','Change each fraction, then add the tops.','Simplify if you can.']}],
    taught:[{topic:'Adding fractions',oldWay:'Find a common denominator using a rule, then add the tops.',newWay:'Draw two fraction bars or use a number line so your child can see why the pieces must be the same size before adding.',tip:'Sketch two equal bars and cut them into matching pieces together.'}],
-   cards:c.map(function(x,i){var tp=['Parts of a fraction','Parts of a fraction','Adding fractions','Adding fractions','Comparing and simplifying','Comparing and simplifying'][i];return {id:'c'+i,topic:tp,front:x[0],back:x[1],hint:x[2],source:x[3],check:x[4],box:0,due:0,miss:0};}),
+   cards:c.map(function(x,i){var tp=['Parts of a fraction','Parts of a fraction','Adding fractions','Adding fractions','Comparing and simplifying','Comparing and simplifying'][i];return {id:'c'+i,topic:tp,front:x[0],back:x[1],hint:x[2],source:x[3],check:x[4],steps:cs[i]||[],box:0,due:0,miss:0};}),
+   examples:[{topic:'Adding fractions',problem:'1/2 + 1/4 = ?',answer:'3/4',check:false,steps:[{write:'Look at the bottoms: 2 and 4.',say:'Are the bottom numbers the same?'},{write:'2 goes into 4, so make both bottoms 4.',say:'What can we multiply 2 by to get 4?'},{write:'1/2 = 2/4 (times the top and the bottom by 2).',say:'If we double the bottom, what do we do to the top?'},{write:'2/4 + 1/4 = 3/4',say:'Now the bottoms match. Add just the tops.'}]},
+    {topic:'Comparing and simplifying',problem:'Simplify 6/8',answer:'3/4',check:false,steps:[{write:'Find a number that goes into 6 and 8: 2.',say:'What number can you divide both 6 and 8 by?'},{write:'6 ÷ 2 = 3 and 8 ÷ 2 = 4.',say:'Divide the top and the bottom by that number.'},{write:'6/8 = 3/4',say:'Can 3 and 4 both be divided again? No, so we are done.'}]}],
    quiz:q,planDone:{}};
 }
-function openSample(){var p=st.packs.filter(function(x){return x.sample;})[0];if(p&&!p.taught){st.packs=st.packs.filter(function(x){return !x.sample;});p=null;}if(!p){p=makeSample();st.packs.push(p);}p.kid=st.activeKid;save();closeTour();V={name:'pack',id:p.id,tab:'coach'};render();}
+function openSample(){var p=st.packs.filter(function(x){return x.sample;})[0];if(p&&(!p.taught||!p.examples)){st.packs=st.packs.filter(function(x){return !x.sample;});p=null;}if(!p){p=makeSample();st.packs.push(p);}p.kid=st.activeKid;save();closeTour();V={name:'pack',id:p.id,tab:'coach'};render();}
 document.addEventListener('click',function(e){
   if(SH)return;
   var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');

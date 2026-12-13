@@ -6,6 +6,7 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 
 ## What makes it different from Quizlet, Knowt and similar
 
+- **Math you can actually do together.** Math packs are built around solving problems, not vocabulary. "Work it through together" solves problems from the pages one step at a time, in the method the class uses, with what to write and what to say. Every practice problem, flash card and homework miss shows its steps. Plain calculations are double-checked by the server, and a wrong AI answer is marked CHECK THIS.
 - **Parent Coach.** Plain-language "say it like this" explanations, common mistakes, and how the material may be taught now. Built for a parent who has not seen the material in years.
 - **Quiz your child out loud.** The parent reads the question, sees the answer privately, and taps "got it" or "missed it". The child never needs a screen. Missed cards come back sooner.
 - **Every card shows its source.** Each card quotes the line from the photographed page it came from. Cards the AI was unsure about are marked CHECK THIS. Parents can edit or delete any card.
@@ -14,7 +15,8 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 - **Homework check.** Photograph finished homework (with or without a study pack). Kennari marks it, the parent can correct any mark, and the misses become practice.
 - **Teach-back, test readiness and a plan that follows it.** The test plan aims each day at the weakest topic, with an optional daily reminder.
 - **Parent Coach in Spanish.** Explanations for the parent in Spanish, while the cards and quiz stay in the language the child is tested in.
-- **Share and print.** Share a pack's material with the other parent (not the child's scores), or print a quiz with an answer key as a PDF.
+- **Share and print.** Share a pack's material with the other parent (not the child's scores). Print the study guide (with worked examples, your highlights and notes) or a quiz with work space and a step-by-step answer key, as PDFs.
+- **Up to 12 pages per pack.**
 - **No accounts, no child data collected.** Packs live on the phone. Export and import a backup file.
 
 ## Files
