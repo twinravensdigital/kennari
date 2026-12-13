@@ -1,8 +1,9 @@
-// Run once after `npx cap add android` (npm run patch). Makes the launch screen white and forces light mode,
+// The GitHub workflows run this after `npx cap add android` and `npx cap sync android`. Makes the launch screen white and forces light mode,
 // which removes the dark/black flash when the app opens, and sets up the reminder icon and permissions. Safe to run again.
 const fs = require('fs');
 const path = require('path');
-const res = path.join('android', 'app', 'src', 'main', 'res');
+const root = __dirname;
+const res = path.join(root, 'android', 'app', 'src', 'main', 'res');
 if (!fs.existsSync(res)) { console.error('android/ not found. Run: npx cap add android'); process.exit(1); }
 
 const write = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); console.log('wrote ' + p); };
@@ -76,7 +77,7 @@ write(path.join(res, 'drawable', 'ic_stat_kennari.xml'),
 
 // Manifest: camera for "Take photo"; drop the exact-alarm permission the reminders plugin adds
 // (reminders do not need to be to-the-minute, and Google Play asks you to justify exact alarms).
-const mf = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml');
+const mf = path.join(root, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(mf)) {
   let m = fs.readFileSync(mf, 'utf8');
   if (!m.includes('xmlns:tools=')) {
@@ -92,4 +93,52 @@ if (fs.existsSync(mf)) {
   }
   fs.writeFileSync(mf, m);
 }
-console.log('Done. Now run: npm run icons && npm run sync');
+
+// Release signing and version numbers, only when the release workflow asks for them (it sets these environment variables).
+const gradle = path.join(root, 'android', 'app', 'build.gradle');
+if (fs.existsSync(gradle) && (process.env.KEYSTORE_FILE || process.env.VERSION_CODE)) {
+  let g = fs.readFileSync(gradle, 'utf8');
+  if (process.env.VERSION_CODE) g = g.replace(/versionCode \d+/, 'versionCode ' + parseInt(process.env.VERSION_CODE, 10));
+  if (process.env.VERSION_NAME) g = g.replace(/versionName "[^"]*"/, 'versionName "' + process.env.VERSION_NAME.replace(/[^0-9A-Za-z.\-]/g, '') + '"');
+  if (process.env.KEYSTORE_FILE && !g.includes('signingConfigs')) {
+    g = g.replace('    buildTypes {', `    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE'))
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEY_PASSWORD')
+        }
+    }
+    buildTypes {`);
+    g = g.replace("        release {\n            minifyEnabled false", "        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false");
+  }
+  if (process.env.KEYSTORE_FILE && !g.includes('signingConfig signingConfigs.release')) throw new Error('Signing setup was not applied to build.gradle. The Capacitor template may have changed.');
+  fs.writeFileSync(gradle, g);
+  console.log('patched build.gradle for release');
+}
+
+// Code shrinking (R8) for the Play release only: smaller app, and the mapping file goes inside the .aab, which clears Play's
+// "no deobfuscation file" warning. The keep rules stop R8 from removing code that Capacitor and its plugins load by name.
+const proguard = path.join(root, 'android', 'app', 'proguard-rules.pro');
+if (fs.existsSync(gradle) && fs.existsSync(proguard) && process.env.KEYSTORE_FILE) {
+  let pr = fs.readFileSync(proguard, 'utf8');
+  if (!pr.includes('kennari keep rules')) {
+    pr += `
+# kennari keep rules
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions,SourceFile,LineNumberTable
+-keep class com.getcapacitor.** { *; }
+-keep class com.capacitorjs.** { *; }
+-keep class com.twinravensdigital.kennari.** { *; }
+-keep public class * extends com.getcapacitor.Plugin
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keepclassmembers class * { @com.getcapacitor.PluginMethod <methods>; @com.getcapacitor.annotation.PermissionCallback <methods>; @com.getcapacitor.annotation.ActivityCallback <methods>; }
+-dontwarn kotlinx.**
+`;
+    fs.writeFileSync(proguard, pr);
+  }
+  let g0 = fs.readFileSync(gradle, 'utf8');
+  if (/minifyEnabled false/.test(g0)) { g0 = g0.replace(/minifyEnabled false/, 'minifyEnabled true'); console.log('turned on code shrinking for the release build'); }
+  if (!g0.includes('debugSymbolLevel')) g0 = g0.replace(/(minifyEnabled true)/, "$1\n            ndk { debugSymbolLevel 'SYMBOL_TABLE' }");
+  fs.writeFileSync(gradle, g0);
+}
+console.log('Done.');

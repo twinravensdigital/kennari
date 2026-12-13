@@ -23,7 +23,7 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 |---|---|
 | `index.html`, `config.js`, `manifest.webmanifest`, icons | The app |
 | `worker.js`, `wrangler.toml`, `test-worker.js` | Backend: holds the AI key, enforces free limits, plus an end-to-end test |
-| `capacitor.config.json`, `package.json`, `copy-web.js`, `make-assets.js`, `patch-native.js` | Android wrapper setup |
+| `capacitor.config.json`, `package.json`, `package-lock.json`, `build-www.js`, `native.src.js`, `make-assets.js`, `patch-native.js`, `.github/workflows/` | Android wrapper setup and the GitHub build workflows |
 | `icon-*.png`, `splash.png` | Logo, icons and splash source images |
 | `privacy-policy.md` | Draft policy text for twinravensdigital.com |
 
@@ -46,23 +46,16 @@ If a parent leaves the app while a pack is building, the server finishes it and 
 
 Honest limit: the per-install counter can be reset by reinstalling the app. The per-address and global daily caps are the real protection. Before a wide launch, add Google Play Integrity checks.
 
-## 2. Build the Android app
+## 2. Build the Android app (GitHub does it, no command line)
 
-```
-npm install
-npm run web
-npx cap add android
-npm run patch
-npm run icons
-npm run sync
-npm run open
-```
+Two workflows in `.github/workflows` build the app on GitHub's machines, the same way deild is built. Open the repo's **Actions** tab, pick one, and press **Run workflow**. When it finishes, the file is under **Artifacts** at the bottom of the run page.
 
-Already have the `android` folder from an earlier build? After pulling these changes run `npm install`, `npm run patch`, then `npm run sync`. That installs and links the new plugins.
+- **Android test build**: a debug APK to install on your phone for testing. Needs no secrets.
+- **Android release bundle (for Google Play)**: the signed `.aab` for Play Console. Each run gets a higher version number automatically. It needs four repository secrets (Settings > Secrets and variables > Actions): `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. You can use the same upload keystore as deild.
 
-What those do: `patch` makes the launch screen white and forces light mode, so there is no dark or black flash when the app opens (same fix as deild). It also adds the CAMERA permission so "Take photo" works, adds a small white status-bar icon for reminders, and removes the exact-alarm permission (reminders don't need it, and Play asks you to justify it). `icons` turns the logo files into the Android launcher icons and splash images. `sync` copies the web files (and the PDF maker for printing) into the app.
+What each run does: installs the packages from `package-lock.json`, runs `build-www.js` (copies the app files, adds the PDF maker, and bundles the native plugins from `native.src.js` into `native.js`), creates the Android project, makes the icons from the logo files, then runs `patch-native.js`. That gives a white launch screen and light mode only (no black flash, same fix as deild), the CAMERA permission, a white status-bar icon for reminders, and removes the exact-alarm permission. For the release it also adds signing, the version number and code shrinking.
 
-Native plugins the app uses (installed by `npm install`):
+Native plugins the app uses:
 
 | Plugin | Why |
 |---|---|
@@ -71,14 +64,12 @@ Native plugins the app uses (installed by `npm install`):
 | `@capacitor-community/text-to-speech` | Read aloud (the WebView has no built-in voices) |
 | `@capacitor-community/speech-recognition` | "Listen to my child" in teach-back (asks for the microphone the first time) |
 | `@capacitor/local-notifications` | Daily test-plan reminders (asks for notification permission the first time) |
+| `@capacitor/splash-screen` | Hides the launch screen as soon as the app draws |
 | `jspdf` | Builds the printable quiz PDF on the phone |
 
-Then in Android Studio:
+Adding a plugin later means adding it to `package.json`, `package-lock.json` and `native.src.js`.
 
-1. Confirm the target API is 36 (Capacitor 8 should already do this; check `android/variables.gradle`).
-2. Build a signed release bundle (.aab). Keep the keystore out of git.
-
-The app is light mode only on purpose. The splash screen is large (logo, name and tagline on white) and fades out after the first screen draws. On Android 12 and newer the system draws its own small launch icon, so `patch` makes that one blank and lets the big in-app splash take over.
+The app is light mode only on purpose. The splash screen is large (logo, name and tagline on white) and fades out after the first screen draws. On Android 12 and newer the system draws its own small launch icon, so `patch-native.js` makes that one blank and lets the big in-app splash take over.
 
 First launch shows a short tour for parents, with a sample pack they can open without using a free scan. It can be replayed from Settings. A "My child" profile is created automatically; tapping it adds a name and grade.
 
