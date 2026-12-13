@@ -11,6 +11,10 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 - **Every card shows its source.** Each card quotes the line from the photographed page it came from. Cards the AI was unsure about are marked CHECK THIS. Parents can edit or delete any card.
 - **Test plan.** Pick the test date and get short daily sessions that lead up to it, with checkboxes.
 - **Weak spots.** Misses collect in one place, and "More practice like these" writes new questions on the same ideas.
+- **Homework check.** Photograph finished homework (with or without a study pack). Kennari marks it, the parent can correct any mark, and the misses become practice.
+- **Teach-back, test readiness and a plan that follows it.** The test plan aims each day at the weakest topic, with an optional daily reminder.
+- **Parent Coach in Spanish.** Explanations for the parent in Spanish, while the cards and quiz stay in the language the child is tested in.
+- **Share and print.** Share a pack's material with the other parent (not the child's scores), or print a quiz with an answer key as a PDF.
 - **No accounts, no child data collected.** Packs live on the phone. Export and import a backup file.
 
 ## Files
@@ -34,9 +38,13 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 
 If a scan fails with `generation_failed`, check that billing is on for the Google project that owns the key and that `MODEL` in `wrangler.toml` is valid.
 
-Free limits are set in `wrangler.toml`: 5 packs and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. The default model is `gemini-3.5-flash-lite` (cheapest). Change `MODEL` to `gemini-3.5-flash` if card quality matters more than cost. Set a budget alert in Google Cloud as a second safety net.
+Free limits are set in `wrangler.toml`: 5 packs and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. On top of that, each network address gets 6 AI calls a minute and 60 a day (`IP_PER_MINUTE`, `IP_PER_DAY`), so one person cannot use up the daily cap by making up install IDs. Addresses are never stored, only a daily-changing one-way hash, and old counts are deleted automatically.
 
-Honest limit: the per-install counter can be reset by reinstalling the app. The global daily cap is the real protection. Before a wide launch, add Google Play Integrity checks.
+`ALLOWED_ORIGINS` is set to `https://localhost`, which is the Android app. Browser pages on any other website are refused. If you test the app in a desktop browser, add that address too (for example `http://localhost:8080`), or leave the variable empty while testing.
+
+If a parent leaves the app while a pack is building, the server finishes it and keeps it for 20 minutes. The app picks it up when it opens again, and a retry of the same build is never charged twice. The default model is `gemini-3.5-flash-lite` (cheapest). Change `MODEL` to `gemini-3.5-flash` if card quality matters more than cost. Set a budget alert in Google Cloud as a second safety net.
+
+Honest limit: the per-install counter can be reset by reinstalling the app. The per-address and global daily caps are the real protection. Before a wide launch, add Google Play Integrity checks.
 
 ## 2. Build the Android app
 
@@ -50,7 +58,20 @@ npm run sync
 npm run open
 ```
 
-What those do: `patch` makes the launch screen white and forces light mode, so there is no dark or black flash when the app opens (same fix as deild), and adds the CAMERA permission so "Take photo" works. `icons` turns the logo files in this folder into the Android launcher icons and splash images. `sync` copies the web files into the app.
+Already have the `android` folder from an earlier build? After pulling these changes run `npm install`, `npm run patch`, then `npm run sync`. That installs and links the new plugins.
+
+What those do: `patch` makes the launch screen white and forces light mode, so there is no dark or black flash when the app opens (same fix as deild). It also adds the CAMERA permission so "Take photo" works, adds a small white status-bar icon for reminders, and removes the exact-alarm permission (reminders don't need it, and Play asks you to justify it). `icons` turns the logo files into the Android launcher icons and splash images. `sync` copies the web files (and the PDF maker for printing) into the app.
+
+Native plugins the app uses (installed by `npm install`):
+
+| Plugin | Why |
+|---|---|
+| `@capacitor/app` | The phone's back button goes back a screen instead of closing the app |
+| `@capacitor/filesystem` + `@capacitor/share` | Export backup, share a pack, print a quiz (the WebView cannot download files) |
+| `@capacitor-community/text-to-speech` | Read aloud (the WebView has no built-in voices) |
+| `@capacitor-community/speech-recognition` | "Listen to my child" in teach-back (asks for the microphone the first time) |
+| `@capacitor/local-notifications` | Daily test-plan reminders (asks for notification permission the first time) |
+| `jspdf` | Builds the printable quiz PDF on the phone |
 
 Then in Android Studio:
 
@@ -59,13 +80,23 @@ Then in Android Studio:
 
 The app is light mode only on purpose. The splash screen is large (logo, name and tagline on white) and fades out after the first screen draws. On Android 12 and newer the system draws its own small launch icon, so `patch` makes that one blank and lets the big in-app splash take over.
 
-First launch shows a short tour for parents, with a sample pack they can open without using a free scan. It can be replayed from Settings.
+First launch shows a short tour for parents, with a sample pack they can open without using a free scan. It can be replayed from Settings. A "My child" profile is created automatically; tapping it adds a name and grade.
+
+### Test on a real phone before release
+
+- Read aloud on a flash card, and Settings > Test the voice
+- Teach-back > Listen to my child (allow the microphone)
+- Settings > Export backup, and pack menu > Share this pack / Print a quiz (the share sheet should open)
+- Test plan > turn on the daily reminder, set it a few minutes ahead, and check the notification opens the pack
+- The back button from a pack, a quiz, the plan and homework results
 
 ## 3. Play Console checklist
 
 - Privacy policy URL: publish `privacy-policy.md` on twinravensdigital.com (edit the contact line).
 - Target audience: choose **18 and over / parents**. Do not select children. If a child ever uses the app on the parent's phone, that is fine, but the app must not be directed at children, or the Families policy applies.
-- Data safety form: photos are sent to the server to build the pack and are not stored; an anonymous install ID is used for usage limits; no account, no location, no ads. Data is encrypted in transit.
+- Data safety form: photos (pages and finished homework) are sent to the server to build the pack or check the homework and are not stored; teach-back text is sent for feedback and not stored; an anonymous install ID is used for usage limits; network addresses are only used as a daily one-way hash for abuse limits; no account, no location, no ads. Data is encrypted in transit. Speech-to-text uses the phone's own speech service; the app does not record audio. Notifications are scheduled on the phone.
+- Make sure billing is turned on for the Google Cloud project that owns the Gemini key. The privacy policy says Google does not train on the content, which is only true for the paid tier.
+- Families risk: stickers, confetti and report cards appeal to kids, and Google can treat an app as "mixed audience" because of that. Keep the store listing, screenshots and description clearly aimed at parents.
 - Account deletion: not required, because there are no accounts. The in-app "Delete all packs" covers local data.
 - App access: no login, nothing to provide to reviewers.
 - Store listing should say it can make mistakes and that answers should be checked against the page.
@@ -73,4 +104,4 @@ First launch shows a short tour for parents, with a sample pack they can open wi
 
 ## Ideas for after v1
 
-Subscription for more packs; photo of a finished worksheet to find which problems were wrong; spelling lists with audio; share a pack with the other parent via a file or link; Google Play Integrity check.
+Subscription for more packs with Google Play Billing; spelling lists with audio; combine packs for a unit test; step-by-step help for one problem; Google Play Integrity check; full Spanish app screens (today only the Parent Coach content is in Spanish).

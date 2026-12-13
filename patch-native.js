@@ -1,5 +1,5 @@
 // Run once after `npx cap add android` (npm run patch). Makes the launch screen white and forces light mode,
-// which removes the dark/black flash when the app opens. Safe to run again.
+// which removes the dark/black flash when the app opens, and sets up the reminder icon and permissions. Safe to run again.
 const fs = require('fs');
 const path = require('path');
 const res = path.join('android', 'app', 'src', 'main', 'res');
@@ -63,13 +63,33 @@ write(path.join(res, 'values-v31', 'styles.xml'),
 </resources>
 `);
 
-// make sure the camera permission is declared so "Take photo" opens the camera
+// Small white status-bar icon for test-plan reminders (Android shows full-color icons as a white blob)
+write(path.join(res, 'drawable', 'ic_stat_kennari.xml'),
+`<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M12,6C10,4.5 7,4 4,4V18C7,18 10,18.5 12,20C14,18.5 17,18 20,18V4C17,4 14,4.5 12,6ZM12,6V20" />
+</vector>
+`);
+
+// Manifest: camera for "Take photo"; drop the exact-alarm permission the reminders plugin adds
+// (reminders do not need to be to-the-minute, and Google Play asks you to justify exact alarms).
 const mf = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(mf)) {
   let m = fs.readFileSync(mf, 'utf8');
+  if (!m.includes('xmlns:tools=')) {
+    m = m.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android"', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:tools="http://schemas.android.com/tools"');
+  }
   if (!m.includes('android.permission.CAMERA')) {
     m = m.replace('<application', '<uses-permission android:name="android.permission.CAMERA" />\n    <application');
-    fs.writeFileSync(mf, m); console.log('added CAMERA permission');
+    console.log('added CAMERA permission');
   }
+  if (!m.includes('SCHEDULE_EXACT_ALARM')) {
+    m = m.replace('<application', '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n    <application');
+    console.log('removed exact-alarm permission');
+  }
+  fs.writeFileSync(mf, m);
 }
 console.log('Done. Now run: npm run icons && npm run sync');

@@ -4,4 +4,8 @@ const files = ['index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png'
 fs.rmSync('www', { recursive: true, force: true });
 fs.mkdirSync('www', { recursive: true });
 for (const f of files) fs.copyFileSync(f, 'www/' + f);
-console.log('Copied ' + files.length + ' files to www/');
+// PDF maker for "Print a quiz" (loaded only when a parent prints)
+const pdf = 'node_modules/jspdf/dist/jspdf.umd.min.js';
+if (fs.existsSync(pdf)) fs.copyFileSync(pdf, 'www/jspdf.umd.min.js');
+else console.warn('jspdf not found. Run npm install first, or Print a quiz will not work.');
+console.log('Copied ' + (files.length + 1) + ' files to www/');
