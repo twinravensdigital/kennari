@@ -1222,9 +1222,11 @@ function openBuilt(pack,added){
   else{V={name:'pack',id:pack.id,tab:'coach'};render();}
 }
 async function pollResult(rid,maxMs){
-  var t0=Date.now();
+  var t0=Date.now(),heard=false;
   while(Date.now()-t0<maxMs){
-    try{var r=await fetch(API+'result?installId='+encodeURIComponent(installId())+'&requestId='+encodeURIComponent(rid));var j=await r.json();
+    // Never reached the server at all (no internet, or the server refused this app's address): say so instead of waiting minutes.
+    if(!heard&&Date.now()-t0>20000)return {state:'none',message:'Could not reach Kennari. Check your internet and try again.'};
+    try{var r=await fetch(API+'result?installId='+encodeURIComponent(installId())+'&requestId='+encodeURIComponent(rid));heard=true;var j=await r.json();
       if(!r.ok&&r.status<500)return {state:'none'};
       if(j.state==='done')return j;if(j.state==='failed')return j;if(j.state==='none'&&Date.now()-t0>15000)return j;}catch(e){}
     await new Promise(function(res){setTimeout(res,4000);});
