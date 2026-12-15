@@ -24,6 +24,8 @@
 const MAX_BODY = 15_000_000;
 const MAX_IMAGES = 12;
 const MAX_IMAGE_CHARS = 1_800_000;
+const MAX_HEIC_CHARS = 4_500_000; // HEIC photos the phone could not shrink are sent as they are
+const OK_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 const MAX_TOTAL_IMAGE_CHARS = 13_500_000; // keeps the request under Gemini's 20 MB inline limit
 const RESULT_KEEP_MS = 20 * 60 * 1000; // finished packs are kept 20 minutes so a closed app can pick them up
 
@@ -82,6 +84,8 @@ MATH PACK RULES. These come before the general rules above:
 - "commonMistakes": name the exact step where kids go wrong (for example "forgets to regroup the tens") and how to spot it.
 - "explainItSimply": explain the method, not definitions.
 - Write math plainly: × for times, ÷ for divide, / for fractions like 3/4, ^ for powers. No LaTeX.`;
+// Used when a full pack is too long for one answer: the same pack, written shorter.
+const COMPACT = '\nKEEP IT COMPACT: the last answer was too long. At most 20 flashcards, 10 quiz questions, 3 worked examples, 5 study guide sections, 4 explainItSimply entries and 25 homework items. Steps at most 4 short lines. Keep every text short.';
 const SYSTEM_ES_LIST = '\nParent-facing fields to write in Spanish: notes, every field of parentBrief, every field of taughtNow, quiz "why", and homework summary, whyWrong and parentTip. Topic names stay in the language of the pages, and so do homework q, childAnswer and rightAnswer.';
 
 const SYSTEM_MORE = `You write extra practice questions for a child, aimed at things they got wrong. You receive the questions or cards they missed.
@@ -236,8 +240,12 @@ async function callModel(env, system, parts, schema) {
   if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('model_' + r.status + ':' + t.slice(0, 200)); }
   const d = await r.json();
   const c = (d.candidates || [])[0];
-  if (!c || !c.content) throw new Error('blocked_or_empty');
-  return (c.content.parts || []).filter((p) => typeof p.text === 'string' && p.thought !== true).map((p) => p.text).join('');
+  const um = d.usageMetadata || {};
+  const usage = { in: um.promptTokenCount || 0, out: um.candidatesTokenCount || 0, think: um.thoughtsTokenCount || 0 };
+  const fail = (m) => { const e = new Error(m); e.usage = usage; return e; };
+  if (!c || !c.content) throw fail('blocked_or_empty');
+  if (c.finishReason === 'MAX_TOKENS') throw fail('truncated');
+  return { text: (c.content.parts || []).filter((p) => typeof p.text === 'string' && p.thought !== true).map((p) => p.text).join(''), usage };
 }
 
 async function usage(env, body) {
@@ -260,6 +268,44 @@ function limitMessage(u, fallback) {
   return fallback;
 }
 
+
+/* ---------- AI cost log: Gemini's own token counts for every call ---------- */
+async function logAi(env, row) { try { await usage(env, { op: 'ailog', row: { ...row, t: Date.now(), model: env.MODEL || 'gemini-3.5-flash-lite' } }); } catch (e) {} }
+const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function adminOk(env, url) {
+  const k = url.searchParams.get('key') || '';
+  if (!env.ADMIN_KEY || k.length !== env.ADMIN_KEY.length) return false;
+  const h = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].join(',');
+  return (await h(k)) === (await h(env.ADMIN_KEY));
+}
+function page(title, body) {
+  return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>body{font:15px/1.45 system-ui,sans-serif;margin:16px;color:#1f2430;background:#f4f5f8}h1{font-size:20px}h2{font-size:16px;margin-top:24px}table{border-collapse:collapse;width:100%;background:#fff;font-size:13px}td,th{border:1px solid #dde;padding:6px 8px;text-align:right;vertical-align:top}th{background:#eef}td.l,th.l{text-align:left}.card{background:#fff;border:1px solid #dde;border-radius:10px;padding:10px 12px;margin:10px 0}.m{color:#6b6f7a;font-size:12px}pre{white-space:pre-wrap;margin:6px 0;font:13px/1.4 system-ui}</style><h1>' + esc(title) + '</h1>' + body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+function statsPage(env, d) {
+  const pin = parseFloat(env.PRICE_IN_PER_M || '0.30'), pout = parseFloat(env.PRICE_OUT_PER_M || '2.50');
+  const cost = (i, o) => (i * pin + o * pout) / 1e6;
+  const money = (x) => '$' + (x < 0.1 ? x.toFixed(4) : x.toFixed(2));
+  const names = { pack: 'New pack', add: 'Add pages', more: 'More practice' };
+  let h = '<p class="m">Prices used: $' + pin + ' per million input tokens, $' + pout + ' per million output and thinking tokens (set PRICE_IN_PER_M / PRICE_OUT_PER_M to change). Thinking tokens are billed as output. Failed calls are counted too, because Google still bills them.</p>';
+  for (const [ym, kinds] of d.months) {
+    h += '<h2>' + esc(ym) + '</h2><table><tr><th class="l">Kind</th><th>Calls</th><th>Failed</th><th>Avg pages</th><th>Avg input</th><th>Avg output</th><th>Avg thinking</th><th>Input per page</th><th>Avg cost</th><th>Cost per page</th><th>Total cost</th><th>Avg seconds</th></tr>';
+    for (const [k, a] of Object.entries(kinds)) {
+      const n = a.calls || 1, tot = cost(a.in, a.out + a.think);
+      h += '<tr><td class="l">' + esc(names[k] || k) + '</td><td>' + a.calls + '</td><td>' + (a.fails || 0) + '</td><td>' + (a.pages / n).toFixed(1) + '</td><td>' + Math.round(a.in / n) + '</td><td>' + Math.round(a.out / n) + '</td><td>' + Math.round(a.think / n) + '</td><td>' + (a.pages ? Math.round(a.in / a.pages) : '-') + '</td><td>' + money(tot / n) + '</td><td>' + (a.pages ? money(tot / a.pages) : '-') + '</td><td>' + money(tot) + '</td><td>' + (a.ms / n / 1000).toFixed(1) + '</td></tr>';
+    }
+    h += '</table>';
+  }
+  h += '<h2>Last ' + d.recent.length + ' AI calls</h2><table><tr><th class="l">When (UTC)</th><th class="l">Kind</th><th>Pages</th><th>Input</th><th>Output</th><th>Thinking</th><th>Cost</th><th>Seconds</th><th class="l">Result</th></tr>';
+  for (const r of d.recent) h += '<tr><td class="l">' + new Date(r.t).toISOString().slice(0, 16).replace('T', ' ') + '</td><td class="l">' + esc(names[r.kind] || r.kind) + (r.retry ? ' (shorter retry)' : '') + '</td><td>' + (r.pages || 0) + '</td><td>' + (r.in || 0) + '</td><td>' + (r.out || 0) + '</td><td>' + (r.think || 0) + '</td><td>' + money(cost(r.in || 0, (r.out || 0) + (r.think || 0))) + '</td><td>' + ((r.ms || 0) / 1000).toFixed(1) + '</td><td class="l">' + (r.ok ? 'ok' : esc(r.err || 'failed')) + '</td></tr>';
+  return page('Kennari AI cost', h + '</table>');
+}
+function reportsPage(list) {
+  const why = { wrong: 'Wrong answer', offensive: 'Offensive or not OK', mismatch: 'Not on the pages', other: 'Something else' };
+  let h = '<p class="m">' + list.length + ' most recent reports (kept 180 days). No photos or names are ever sent.</p>';
+  for (const r of list) h += '<div class="card"><b>' + esc(why[r.reason] || r.reason) + '</b> <span class="m">' + new Date(r.t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC · ' + esc(r.kind) + ' · ' + esc(r.subject) + ' · grade ' + esc(r.grade) + ' · ' + esc(r.pack) + '</span><pre>' + esc(r.item) + '</pre>' + (r.note ? '<div><b>Note:</b> ' + esc(r.note) + '</div>' : '') + '</div>';
+  return page('Kennari reports', h || '<p>No reports yet.</p>');
+}
+
 /* ---------- routes ---------- */
 export default {
   async fetch(request, env, ctx) {
@@ -270,6 +316,23 @@ export default {
     try {
       if (request.method === 'GET' && path === '/health') return json({ ok: true, name: 'Kennari', keySet: !!env.GEMINI_API_KEY, model: env.MODEL || 'gemini-3.5-flash-lite', usageBinding: !!env.USAGE }, 200, cors);
       if (!env.USAGE) return json({ error: 'not_configured', message: 'USAGE binding missing.' }, 500, cors);
+
+      // Private pages for the owner: open them in a browser with ?key=<the ADMIN_KEY secret>.
+      if (request.method === 'GET' && (path === '/admin/stats' || path === '/admin/reports')) {
+        if (!(await adminOk(env, url))) return new Response('Not found', { status: 404 });
+        if (path === '/admin/stats') return statsPage(env, await usage(env, { op: 'aistats' }));
+        return reportsPage((await usage(env, { op: 'reports' })).list || []);
+      }
+      // "Report a problem" from inside the app (Google Play requires this for AI-made content). No photos or names.
+      if (request.method === 'POST' && path === '/report') {
+        let rb; try { rb = JSON.parse(await request.text()); } catch (e) { rb = null; }
+        if (!rb || !rb.item) return json({ error: 'bad_request', message: 'Nothing to report.' }, 400, cors);
+        const reasons = ['wrong', 'offensive', 'mismatch', 'other'];
+        const rec = { kind: clip(rb.kind, 10), reason: reasons.includes(rb.reason) ? rb.reason : 'other', item: clip(rb.item, 1500), note: clip(rb.note, 400), subject: clip(rb.subject, 60), grade: clip(rb.grade, 20), pack: clip(rb.pack, 80) };
+        const r = await usage(env, { op: 'report', ip: await ipKey(request), rec });
+        if (!r.ok) return json({ error: 'slow', message: 'Too many reports today. Please try again tomorrow.' }, 429, cors);
+        return json({ ok: true }, 200, cors);
+      }
 
       // Browsers on other websites cannot use this server. (Apps and scripts send no Origin; the IP limits cover those.)
       const origin = request.headers.get('Origin');
@@ -311,7 +374,8 @@ export default {
       if (path === '/generate') {
         const imgs = Array.isArray(b.images) ? b.images : [];
         if (!imgs.length || imgs.length > MAX_IMAGES) return json({ error: 'bad_images', message: 'Add 1 to ' + MAX_IMAGES + ' pages.' }, 400, cors);
-        if (imgs.some((s) => typeof s !== 'string' || s.length > MAX_IMAGE_CHARS)) return json({ error: 'too_big', message: 'A photo is too large.' }, 413, cors);
+        const mimes = imgs.map((x, i) => { const m = Array.isArray(b.mimes) ? String(b.mimes[i] || '') : ''; return OK_MIME.includes(m) ? m : 'image/jpeg'; });
+        if (imgs.some((s, i) => typeof s !== 'string' || s.length > (/hei/.test(mimes[i]) ? MAX_HEIC_CHARS : MAX_IMAGE_CHARS))) return json({ error: 'too_big', message: 'A photo is too large.' }, 413, cors);
         if (imgs.reduce((n, s) => n + s.length, 0) > MAX_TOTAL_IMAGE_CHARS) return json({ error: 'too_big', message: 'Those photos are too large together. Try fewer pages.' }, 413, cors);
         const isMath = /math/i.test(subject);
         const rid = okId(b.requestId) ? b.requestId : null;
@@ -323,7 +387,7 @@ export default {
         const u = await take('pack');
         if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s free scans.'), left: u.left }, 429, cors);
         const content = [];
-        imgs.forEach((data, i) => { content.push({ text: 'Page ' + (i + 1) + ':' }); content.push({ inlineData: { mimeType: 'image/jpeg', data } }); });
+        imgs.forEach((data, i) => { content.push({ text: 'Page ' + (i + 1) + ':' }); content.push({ inlineData: { mimeType: mimes[i], data } }); });
         let ask = 'Subject: ' + (subject || 'not given') + '. Grade: ' + (grade || 'not given') + '. Test topic note from the parent: ' + clip(b.note, 200) + '.';
         if (b.mode === 'add') {
           // New pages for a pack the parent already has: only make material for these pages, and do not repeat what is there.
@@ -343,7 +407,22 @@ export default {
         const job = (async () => {
           let pack;
           try {
-            pack = cleanPack(extractJson(await callModel(env, SYSTEM + (isMath ? MATH_RULES : '') + (es ? LANG_ES + SYSTEM_ES_LIST + ' Keep problems, steps and answers in the language of the pages; write workedExamples "say" in Spanish.' : ''), content, SCHEMA_PACK)));
+            const sys = SYSTEM + (isMath ? MATH_RULES : '') + (es ? LANG_ES + SYSTEM_ES_LIST + ' Keep problems, steps and answers in the language of the pages; write workedExamples "say" in Spanish.' : '');
+            const kind = b.mode === 'add' ? 'add' : 'pack';
+            const once = async (extra) => {
+              const t0 = Date.now();
+              try {
+                const r = await callModel(env, sys + (extra || ''), content, SCHEMA_PACK);
+                const out = cleanPack(extractJson(r.text));
+                await logAi(env, { kind, pages: imgs.length, ...r.usage, ms: Date.now() - t0, ok: 1, retry: extra ? 1 : 0 });
+                return out;
+              } catch (e) {
+                await logAi(env, { kind, pages: imgs.length, ...(e.usage || {}), ms: Date.now() - t0, ok: 0, retry: extra ? 1 : 0, err: String(e && e.message).slice(0, 40) });
+                throw e;
+              }
+            };
+            try { pack = await once(); }
+            catch (e) { if (e && (e.message === 'truncated' || e.message === 'no_json' || e instanceof SyntaxError)) pack = await once(COMPACT); else throw e; }
           } catch (e) {
             console.log('generate failed', String(e && e.message));
             await refund('pack');
@@ -372,8 +451,11 @@ export default {
         const u = await take('more');
         if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s extra practice sets.') }, 429, cors);
         try {
-          const text = await callModel(env, SYSTEM_MORE + (es ? LANG_ES + MORE_ES_LIST : ''), [{ text: 'Subject: ' + (subject || 'not given') + '. Grade: ' + (grade || 'not given') + '. Missed items:\n- ' + weak.join('\n- ') }], SCHEMA_MORE);
-          const quiz = cleanQuiz(extractJson(text).quiz, 8);
+          const t0 = Date.now();
+          let r;
+          try { r = await callModel(env, SYSTEM_MORE + (es ? LANG_ES + MORE_ES_LIST : ''), [{ text: 'Subject: ' + (subject || 'not given') + '. Grade: ' + (grade || 'not given') + '. Missed items:\n- ' + weak.join('\n- ') }], SCHEMA_MORE); } catch (e) { await logAi(env, { kind: 'more', pages: 0, ...(e.usage || {}), ms: Date.now() - t0, ok: 0, err: String(e && e.message).slice(0, 40) }); throw e; }
+          await logAi(env, { kind: 'more', pages: 0, ...r.usage, ms: Date.now() - t0, ok: 1 });
+          const quiz = cleanQuiz(extractJson(r.text).quiz, 8);
           if (!quiz.length) throw new Error('empty');
           return json({ quiz }, 200, cors);
         } catch (e) {
@@ -415,6 +497,8 @@ export class Usage {
       ['p:', (k) => k.split(':').pop() < month13], ['m:', (k) => k.split(':').pop() < month13],
       ['g:', (k) => k.split(':').pop() < month13], ['t:', (k) => k.split(':').pop() < month13],
       ['d:', (k) => k.slice(2) < day2], ['i:', (k) => k.split(':').pop() < day2],
+      ['rq:', (k) => k.split(':').pop() < day2], ['st:', (k) => k.split(':')[1] < month13],
+      ['rep:', (k) => Number(k.split(':')[1]) < now.getTime() - 180 * 86400000],
       ['n:', (k) => k.slice(k.indexOf(':', 2) + 1) < hour1],
     ];
     for (const [prefix, old] of rules) await this.sweep(prefix, (k) => old(k));
@@ -439,6 +523,32 @@ export class Usage {
     const b = await request.json();
     const st = this.state.storage;
     const out = (o) => new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } });
+    if (b.op === 'ailog') {
+      const r = b.row || {}, ym = new Date().toISOString().slice(0, 7), k = 'st:' + ym + ':' + String(r.kind || 'other');
+      const a = (await st.get(k)) || { calls: 0, fails: 0, pages: 0, in: 0, out: 0, think: 0, ms: 0 };
+      a.calls++; if (!r.ok) a.fails++; a.pages += r.pages || 0; a.in += r.in || 0; a.out += r.out || 0; a.think += r.think || 0; a.ms += r.ms || 0;
+      await st.put(k, a);
+      const recent = (await st.get('airecent')) || []; recent.unshift(r); await st.put('airecent', recent.slice(0, 100));
+      await this.ensureAlarm();
+      return out({ ok: true });
+    }
+    if (b.op === 'aistats') {
+      const months = new Map();
+      for (const [k, v] of await st.list({ prefix: 'st:', reverse: true, limit: 200 })) { const [, ym, kind] = k.split(':'); if (!months.has(ym)) months.set(ym, {}); months.get(ym)[kind] = v; }
+      return out({ months: [...months.entries()], recent: (await st.get('airecent')) || [] });
+    }
+    if (b.op === 'report') {
+      const ymd0 = new Date().toISOString().slice(0, 10), qk = 'rq:' + b.ip + ':' + ymd0, n = (await st.get(qk)) || 0;
+      if (n >= 30) return out({ ok: false });
+      await st.put(qk, n + 1);
+      await st.put('rep:' + String(Date.now()).padStart(14, '0') + ':' + Math.random().toString(36).slice(2, 8), { ...b.rec, t: Date.now() });
+      await this.ensureAlarm();
+      return out({ ok: true });
+    }
+    if (b.op === 'reports') {
+      const list = []; for (const [, v] of await st.list({ prefix: 'rep:', reverse: true, limit: 300 })) list.push(v);
+      return out({ list });
+    }
 
     if (b.op === 'putResult') {
       await st.put('r:' + b.rid, { id: b.id, t: Date.now(), ...b.data });

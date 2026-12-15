@@ -9,8 +9,10 @@ fs.mkdirSync(out, { recursive: true });
 for (const f of ['index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'nunito.woff2']) {
   fs.copyFileSync(path.join(root, f), path.join(out, f));
 }
-// PDF maker for "Print a quiz" (the app loads it only when a parent prints)
-fs.copyFileSync(path.join(root, 'node_modules/jspdf/dist/jspdf.umd.min.js'), path.join(out, 'jspdf.umd.min.js'));
+// PDF maker for printing (the app loads it only when a parent prints). A copy sits next to index.html so printing also
+// works wherever the app files are served straight from the repo; the installed package is the fallback.
+const pdfLib = fs.existsSync(path.join(root, 'jspdf.umd.min.js')) ? path.join(root, 'jspdf.umd.min.js') : path.join(root, 'node_modules/jspdf/dist/jspdf.umd.min.js');
+fs.copyFileSync(pdfLib, path.join(out, 'jspdf.umd.min.js'));
 // Native plugins (read aloud, share, reminders, back button, haptics), bundled into one file
 esbuild.buildSync({ entryPoints: [path.join(root, 'native.src.js')], bundle: true, minify: true, format: 'iife', target: 'es2019', outfile: path.join(out, 'native.js') });
 // The store app loads native.js first so the plugins exist before the app starts.

@@ -2,6 +2,7 @@
 // It registers each plugin and puts it where the app looks for it: window.Capacitor.Plugins.<Name>.
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
+import { Camera } from '@capacitor/camera';
 import { Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -11,5 +12,5 @@ import { Haptics } from '@capacitor/haptics';
 
 if (Capacitor.isNativePlatform()) {
   const root = window.Capacitor || Capacitor;
-  root.Plugins = Object.assign(root.Plugins || {}, { App, Filesystem, Share, SplashScreen, LocalNotifications, TextToSpeech, Haptics });
+  root.Plugins = Object.assign(root.Plugins || {}, { App, Camera, Filesystem, Share, SplashScreen, LocalNotifications, TextToSpeech, Haptics });
 }

@@ -17,7 +17,7 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 - **Parent Coach in Spanish.** Explanations for the parent in Spanish, while the cards and quiz stay in the language the child is tested in.
 - **Share and print.** Share a pack's material with the other parent (not the child's scores). Print the study guide (with worked examples, your highlights and notes) or a quiz with work space and a step-by-step answer key, as PDFs.
 - **Add pages any time.** Up to 12 pages per scan. New pages (or finished homework) can be added to a pack later, and the child's progress stays.
-- **No accounts, no child data collected.** Packs live on the phone. Export and import a backup file.
+- **No accounts, no child data collected.** Packs live on the phone (in its app storage, room for thousands of packs; photos for a pack in progress are kept too, so they survive Android closing the app while the camera is open). Export and import a backup file.
 
 ## Files
 
@@ -37,6 +37,15 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 4. **Add the key as a secret.** Open the worker, then Settings, then Variables and Secrets. Add a **Secret** named `GEMINI_API_KEY`, paste the key, and deploy. The key lives only on the server and never ships inside the app.
 5. **Check it.** Open `https://kennari.<your-subdomain>.workers.dev/health` in a browser. You should see `"ok":true` and `"keySet":true`. If `keySet` is false, the secret was not saved or the worker was not redeployed.
 6. **Put that address in `config.js`** and commit. The first real scan in the app is the final test. Prefer the command line? `npm run test:worker` does the same check and also sends a made-up sample page through Gemini.
+
+### Your private pages: AI cost and reports
+
+Add one more **Secret** to the worker: `ADMIN_KEY`, any long password you make up. Then open these in a browser (keep the links to yourself):
+
+- `https://kennari.ericwoodliff.workers.dev/admin/stats?key=YOUR_ADMIN_KEY` shows Gemini's own token counts for every AI call: input, output and thinking tokens, seconds, and the cost per scan and per page, by month. Do a few real scans (different subjects, 1 page, 4 pages, 12 pages, with and without finished homework) and this page gives the exact cost to set the price from. Prices used are $0.30 / $2.50 per million tokens; set `PRICE_IN_PER_M` and `PRICE_OUT_PER_M` in `wrangler.toml` if Google changes them.
+- `https://kennari.ericwoodliff.workers.dev/admin/reports?key=YOUR_ADMIN_KEY` lists what parents reported with "Report a problem" (Google Play requires this for AI-made content). Reports hold the text that was shown, the reason and an optional note, never photos or names, and are kept 180 days.
+
+If a pack is too long for one AI answer, the server asks again for a shorter one automatically (still one scan). Photos the phone cannot open (some HEIC files) are sent as they are, because Gemini reads HEIC.
 
 If a scan fails with `generation_failed`, check that billing is on for the Google project that owns the key and that `MODEL` in `wrangler.toml` is valid.
 
@@ -62,6 +71,7 @@ Native plugins the app uses:
 | Plugin | Why |
 |---|---|
 | `@capacitor/app` | The phone's back button goes back a screen instead of closing the app |
+| `@capacitor/camera` | Take photo and From gallery: opens reliably, turns HEIC photos into JPEG, and brings a photo back if Android closed Kennari while the camera was open |
 | `@capacitor/filesystem` + `@capacitor/share` | Export backup, share a pack, print a quiz (the WebView cannot download files) |
 | `@capacitor-community/text-to-speech` | Read aloud (the WebView has no built-in voices) |
 | `@capacitor/local-notifications` | Daily test-plan reminders (asks for notification permission the first time) |
