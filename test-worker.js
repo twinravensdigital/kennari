@@ -26,6 +26,7 @@ const id = 'test-' + Math.random().toString(16).slice(2, 12) + '-' + Date.now();
     console.log('   flashcards:', p.flashcards.length, '| study guide sections:', p.studyGuide.length, '| quiz questions:', p.quiz.length, '| coach explainers:', p.parentBrief.explainItSimply.length);
     console.log('   first card:', p.flashcards[0] && p.flashcards[0].front, '->', p.flashcards[0] && p.flashcards[0].back);
     console.log('   cards with a source line:', p.flashcards.filter((c) => c.source).length, 'of', p.flashcards.length);
+    console.log('   homework answers checked:', (p.homework && p.homework.items.length) || 0, '(0 is right for the blank sample page)');
     console.log('\nAll good. Gemini is connected.');
   } catch (e) { console.error('Could not reach the server:', e.message); process.exit(1); }
 })();

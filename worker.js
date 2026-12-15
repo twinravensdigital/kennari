@@ -1,16 +1,16 @@
 /**
  * Kennari backend (Cloudflare Worker + one small Durable Object for usage counting)
  *
- * The phone sends photos of workbook / textbook pages. This worker holds the AI key (it never ships inside the app),
- * asks the model for a study pack, and returns clean JSON. Nothing about the child is collected and no photos are stored.
+ * The phone sends photos of workbook / textbook pages (and, if the parent includes them, the child's finished homework).
+ * This worker holds the AI key (it never ships inside the app), asks the model for a study pack, checks any finished
+ * homework on the same pages, and returns clean JSON. Nothing about the child is collected and no photos are stored.
+ * The same /generate call also adds pages to an existing pack (mode "add"); each call uses one free scan.
  *
  * Secrets / variables
  *   GEMINI_API_KEY      secret. wrangler secret put GEMINI_API_KEY (same Google billing as your other apps)
  *   MODEL               var (optional). Defaults to gemini-3.5-flash-lite (cheapest). Try gemini-3.5-flash for higher quality.
- *   FREE_PACKS_PER_MONTH var (optional). Default 5.
+ *   FREE_PACKS_PER_MONTH var (optional). Free scans per install per month (a new pack or pages added to one). Default 5.
  *   MORE_PER_MONTH      var (optional). "More like these" practice requests per install per month. Default 20.
- *   GRADE_PER_MONTH     var (optional). Homework photo checks per install per month. Default 15.
- *   TEACH_PER_MONTH     var (optional). Teach-back checks per install per month. Default 60.
  *   GLOBAL_DAILY_CAP    var (optional). Hard stop for the whole service per day, so a bug or abuse cannot run up a bill. Default 400.
  *   IP_PER_MINUTE       var (optional). AI calls per network address per minute. Default 6.
  *   IP_PER_DAY          var (optional). AI calls per network address per day. Default 60. Stops one person from
@@ -52,11 +52,22 @@ JSON shape:
  "workedExamples": [{"topic":"","problem":"","steps":[{"write":"what goes on the paper","say":"what the parent can say"}],"answer":"","check":false}],
  "flashcards": [{"front":"","back":"","hint":"","source":"","check":false,"topic":"","steps":[""]}],
  "studyGuide": [{"heading":"","points":["",""]}],
- "quiz": [{"type":"mc","q":"","choices":["","","",""],"answer":"","why":"","source":"","check":false,"topic":"","steps":[""]}]
+ "quiz": [{"type":"mc","q":"","choices":["","","",""],"answer":"","why":"","source":"","check":false,"topic":"","steps":[""]}],
+ "homework": {"summary":"","items":[{"page":1,"num":"","q":"","childAnswer":"","status":"right","rightAnswer":"","whyWrong":"","parentTip":"","topic":"","steps":[""]}]}
 }
 "taughtNow": include an entry only when the method shown on the pages clearly differs from the traditional method (for example number lines, area models, making ten, or sounding out vs memorizing). Base "newWay" on what the pages actually show. Up to 4 entries, or an empty array if the methods are traditional.
 "steps" and "workedExamples": when the pages have problems to solve (math, or calculations in science), every problem gets "steps" (2 to 6 short lines, in the method the pages use) and "workedExamples" has 2 to 4 of them solved. Otherwise "steps" is an empty array and "workedExamples" is empty.
-Aim for 12 to 30 flashcards, 4 to 10 study guide sections, and 8 to 15 quiz questions, scaled to how much material there is.`;
+Aim for 12 to 30 flashcards, 4 to 10 study guide sections, and 8 to 15 quiz questions, scaled to how much material there is.
+FINISHED HOMEWORK: Some photos may be the child's finished homework or classwork, with answers the child wrote by hand. For those pages, also fill "homework":
+- "summary": one friendly sentence for the parent about how the homework went.
+- "items": one entry per answer the child wrote. "page" is the photo number, "num" the question number or label, "q" the question shortened, "childAnswer" what the child wrote, "status" is "right", "wrong" or "unsure", "whyWrong" one plain sentence a parent could say out loud, "parentTip" one short tip for explaining it, "topic" one of the pack's topic names when it fits, "steps" the correct solution, one short line per step.
+- Only check answers the child actually wrote by hand. Skip blank questions. Printed answers, worked examples and answer keys are not the child's work.
+- If handwriting is hard to read or you are not sure of the correct answer, use "unsure" and say why in "whyWrong". Never guess. Check your own answer backwards before marking anything wrong.
+- For "right" items leave rightAnswer, whyWrong and parentTip as empty strings. Do not mark an answer wrong for neatness or spelling unless it is a spelling test.
+- For math the child got wrong, read their work, name the exact step where it went off in "whyWrong", and put the correct solution in "steps" (2 to 6 short lines, in the method the worksheet uses). For other items "steps" is an empty array.
+- Never copy the child's name or any other personal detail from a page into any field.
+- The questions on homework pages are study material too: use them for the pack like any other page, but never treat the child's answers as the correct answers.
+- If no page has the child's own handwritten answers, "homework" is {"summary":"","items":[]}. Up to 40 items.`;
 
 // Math packs are built around doing the problems, because that is what parents struggle to help with.
 const MATH_RULES = `
@@ -71,30 +82,13 @@ MATH PACK RULES. These come before the general rules above:
 - "commonMistakes": name the exact step where kids go wrong (for example "forgets to regroup the tens") and how to spot it.
 - "explainItSimply": explain the method, not definitions.
 - Write math plainly: × for times, ÷ for divide, / for fractions like 3/4, ^ for powers. No LaTeX.`;
-const SYSTEM_ES_LIST = '\nParent-facing fields to write in Spanish: notes, every field of parentBrief, every field of taughtNow, and quiz "why". Topic names stay in the language of the pages.';
+const SYSTEM_ES_LIST = '\nParent-facing fields to write in Spanish: notes, every field of parentBrief, every field of taughtNow, quiz "why", and homework summary, whyWrong and parentTip. Topic names stay in the language of the pages, and so do homework q, childAnswer and rightAnswer.';
 
 const SYSTEM_MORE = `You write extra practice questions for a child, aimed at things they got wrong. You receive the questions or cards they missed.
 Return ONLY one JSON object: {"quiz":[{"type":"mc","q":"","choices":["","","",""],"answer":"","why":"","source":"","check":false,"topic":"","steps":[""]}]}
 If the missed items are problems to solve (math or calculations), write new problems of the same kind and difficulty with different numbers, mostly "short" type, each with "steps": 2 to 6 short lines in the same method. Solve each one carefully and check it backwards before writing the answer; set "check": true if unsure. For other items, "steps" is an empty array.
 Reuse the topic (2 to 4 words) of the missed item each question targets. Write 6 NEW questions that test the same ideas in different words or with different numbers (not copies). "mc" has exactly 4 choices and "answer" is the exact text of the correct choice. "why" is one sentence a parent could say out loud. Set "source" to an empty string and "check" to false. Keep it at the child's grade level.`;
 const MORE_ES_LIST = '\nParent-facing field to write in Spanish: "why".';
-
-const SYSTEM_GRADE = `You check a child's finished homework for a parent. You receive photos of a completed worksheet (the child's handwriting is on it) and, when available, reference notes from the child's study pack.
-Return ONLY one JSON object: {"summary":"one friendly sentence for the parent","items":[{"num":"question number or label","q":"the question, shortened","childAnswer":"what the child wrote","status":"right|wrong|unsure","rightAnswer":"","whyWrong":"one plain sentence a parent could say out loud","parentTip":"one short tip for explaining it","topic":"2 to 4 word topic","steps":["correct solution, one short line per step"]}]}
-Rules:
-- Only grade answers the child actually wrote. If a question is blank, skip it. If handwriting is hard to read or you are not confident of the correct answer, use status "unsure" and say why in "whyWrong". Never guess.
-- Prefer the reference notes. Otherwise use standard school knowledge for the grade level.
-- For "right" items leave rightAnswer, whyWrong and parentTip empty strings.
-- Be kind and accurate. Do not mark an answer wrong for neatness or spelling unless the worksheet is a spelling test.
-- For math or calculation problems the child got wrong, read the work they wrote and use "whyWrong" to name the exact step where it went off (for example "forgot to carry the 1 into the tens"). Put the correct solution in "steps" (2 to 6 short lines, in the method the worksheet uses). Check your own answer backwards before marking anything wrong. For other items, "steps" is an empty array.
-- Never copy the child's name or any other personal detail from the page into any field.
-- Up to 40 items.`;
-const GRADE_ES_LIST = '\nParent-facing fields to write in Spanish: summary, whyWrong, parentTip. Keep q, childAnswer and rightAnswer in the language of the worksheet.';
-
-const SYSTEM_TEACH = `You check how well a child explained an idea in their own words. A parent typed or dictated what the child said, so it may contain speech-to-text mistakes. You receive the idea, a reference of what a good explanation includes, and the child's words.
-Return ONLY one JSON object: {"score":0,"gotRight":["short phrases the child said correctly"],"missing":["key ideas left out or wrong, short phrases"],"feedback":"one or two warm sentences the parent can say to the child","tryAsking":"one follow-up question to ask next"}
-Scoring: 3 = all key ideas, 2 = most, 1 = some, 0 = none or off topic. Judge ideas, not wording, grammar or length. Child-friendly simplicity is good. Never be harsh. Up to 4 items in each list.`;
-const TEACH_ES_LIST = '\nWrite gotRight, missing, feedback and tryAsking in Spanish.';
 
 /* ---------- response schemas (Gemini structured output) ---------- */
 const STR = { type: 'STRING' }, BOOL = { type: 'BOOLEAN' }, INT = { type: 'INTEGER' };
@@ -109,10 +103,9 @@ const SCHEMA_PACK = obj({
   flashcards: arr(obj({ front: STR, back: STR, hint: STR, source: STR, check: BOOL, topic: STR, steps: arr(STR) }, ['front', 'back', 'topic'])),
   studyGuide: arr(obj({ heading: STR, points: arr(STR) })),
   quiz: arr(QUIZ_ITEM),
+  homework: obj({ summary: STR, items: arr(obj({ page: INT, num: STR, q: STR, childAnswer: STR, status: { type: 'STRING', enum: ['right', 'wrong', 'unsure'] }, rightAnswer: STR, whyWrong: STR, parentTip: STR, topic: STR, steps: arr(STR) }, ['q', 'childAnswer', 'status'])) }),
 });
 const SCHEMA_MORE = obj({ quiz: arr(QUIZ_ITEM) });
-const SCHEMA_GRADE = obj({ summary: STR, items: arr(obj({ num: STR, q: STR, childAnswer: STR, status: { type: 'STRING', enum: ['right', 'wrong', 'unsure'] }, rightAnswer: STR, whyWrong: STR, parentTip: STR, topic: STR, steps: arr(STR) }, ['q', 'childAnswer', 'status'])) });
-const SCHEMA_TEACH = obj({ score: INT, gotRight: arr(STR), missing: arr(STR), feedback: STR, tryAsking: STR });
 
 /* ---------- helpers ---------- */
 function originList(env) { return (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean); }
@@ -212,13 +205,24 @@ function cleanPack(raw) {
     flashcards: (Array.isArray(raw.flashcards) ? raw.flashcards : []).slice(0, 50).map((c) => ({ topic: clip(c && c.topic, 60), front: clip(c && c.front, 300), back: clip(c && c.back, 400), hint: clip(c && c.hint, 200), source: clip(c && c.source, 200), check: !!(c && c.check) || mathMismatch(c && c.front, c && c.back), steps: cleanSteps(c && c.steps) })).filter((c) => c.front && c.back),
     studyGuide: (Array.isArray(raw.studyGuide) ? raw.studyGuide : []).slice(0, 12).map((s) => ({ heading: clip(s && s.heading, 120), points: strs(s && s.points, 10, 300) })).filter((s) => s.heading && s.points.length),
     quiz: cleanQuiz(raw.quiz, 20),
+    homework: cleanHomework(raw.homework),
   };
+}
+
+// Answers the child wrote on finished homework pages. Empty when no page had the child's own answers.
+function cleanHomework(h) {
+  const items = (Array.isArray(h && h.items) ? h.items : []).slice(0, 40).map((x) => ({
+    page: Math.max(0, Math.min(MAX_IMAGES, num(x && x.page, 0))), num: clip(x && x.num, 20), q: clip(x && x.q, 250), childAnswer: clip(x && x.childAnswer, 200),
+    status: ['right', 'wrong', 'unsure'].includes(x && x.status) ? x.status : 'unsure',
+    rightAnswer: clip(x && x.rightAnswer, 250), whyWrong: clip(x && x.whyWrong, 300), parentTip: clip(x && x.parentTip, 250), topic: clip(x && x.topic, 60), steps: cleanSteps(x && x.steps),
+  })).filter((x) => (x.q || x.childAnswer) && x.childAnswer.trim() !== '');
+  return { summary: items.length ? clip(h && h.summary, 300) : '', items };
 }
 
 async function callModel(env, system, parts, schema) {
   const model = env.MODEL || 'gemini-3.5-flash-lite';
   const send = (withSchema) => {
-    const gc = { responseMimeType: 'application/json', maxOutputTokens: 24000 };
+    const gc = { responseMimeType: 'application/json', maxOutputTokens: 32000 };
     if (withSchema && schema) gc.responseSchema = schema;
     return fetch((env.GEMINI_BASE || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
@@ -273,7 +277,7 @@ export default {
       if (origin && list.length && !list.includes(origin)) return json({ error: 'forbidden' }, 403, cors);
 
       const caps = {
-        packs: num(env.FREE_PACKS_PER_MONTH, 5), more: num(env.MORE_PER_MONTH, 20), grade: num(env.GRADE_PER_MONTH, 15), teach: num(env.TEACH_PER_MONTH, 60),
+        packs: num(env.FREE_PACKS_PER_MONTH, 5), more: num(env.MORE_PER_MONTH, 20),
         day: num(env.GLOBAL_DAILY_CAP, 400), ipMin: num(env.IP_PER_MINUTE, 6), ipDay: num(env.IP_PER_DAY, 60),
       };
 
@@ -304,23 +308,6 @@ export default {
       const take = (kind) => usage(env, { op: 'take', kind, id: b.installId, ip, caps });
       const refund = (kind) => usage(env, { op: 'refund', kind, id: b.installId, ip });
 
-      if (path === '/teach') {
-        const said = clip(b.transcript, 1500).trim(), idea = clip(b.concept, 150), ref = clip(b.reference, 1800);
-        if (said.length < 3 || !idea) return json({ error: 'bad_request', message: 'Type or say what your child explained first.' }, 400, cors);
-        const u = await take('teach');
-        if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s teach-back checks.') }, 429, cors);
-        try {
-          const text = await callModel(env, SYSTEM_TEACH + (es ? LANG_ES + TEACH_ES_LIST : ''), [{ text: 'Grade: ' + (clip(b.grade, 20) || 'not given') + '. Idea: ' + idea + '.\nReference for a good explanation:\n' + ref + '\nChild said:\n' + said }], SCHEMA_TEACH);
-          const r = extractJson(text);
-          const list = (a) => (Array.isArray(a) ? a : []).map((x) => clip(x, 160)).filter(Boolean).slice(0, 4);
-          return json({ score: Math.max(0, Math.min(3, num(r.score, 0))), gotRight: list(r.gotRight), missing: list(r.missing), feedback: clip(r.feedback, 400), tryAsking: clip(r.tryAsking, 250) }, 200, cors);
-        } catch (e) {
-          console.log('teach failed', String(e && e.message));
-          await refund('teach');
-          return json({ error: 'generation_failed', message: 'Could not check that right now. Try again in a moment.' }, 502, cors);
-        }
-      }
-
       if (path === '/generate') {
         const imgs = Array.isArray(b.images) ? b.images : [];
         if (!imgs.length || imgs.length > MAX_IMAGES) return json({ error: 'bad_images', message: 'Add 1 to ' + MAX_IMAGES + ' pages.' }, 400, cors);
@@ -334,10 +321,22 @@ export default {
           if (prev.state === 'working') return json({ working: true }, 202, cors);
         }
         const u = await take('pack');
-        if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s free packs.'), left: u.left }, 429, cors);
+        if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s free scans.'), left: u.left }, 429, cors);
         const content = [];
         imgs.forEach((data, i) => { content.push({ text: 'Page ' + (i + 1) + ':' }); content.push({ inlineData: { mimeType: 'image/jpeg', data } }); });
-        content.push({ text: 'Subject: ' + (subject || 'not given') + '. Grade: ' + (grade || 'not given') + '. Test topic note from the parent: ' + clip(b.note, 200) + '. Build the study pack JSON now.' });
+        let ask = 'Subject: ' + (subject || 'not given') + '. Grade: ' + (grade || 'not given') + '. Test topic note from the parent: ' + clip(b.note, 200) + '.';
+        if (b.mode === 'add') {
+          // New pages for a pack the parent already has: only make material for these pages, and do not repeat what is there.
+          const ex = b.existing || {};
+          const topics = (Array.isArray(ex.topics) ? ex.topics : []).slice(0, 12).map((t) => clip(t, 60)).filter(Boolean);
+          const have = (Array.isArray(ex.items) ? ex.items : []).slice(0, 80).map((t) => clip(t, 120)).filter(Boolean);
+          ask += '\nThese pages are being ADDED to a study pack the parent already has, titled "' + clip(ex.title, 80) + '".'
+            + ' Topics already in the pack: ' + (topics.length ? topics.join('; ') : 'none') + '. Reuse those topic names when the new material fits them.'
+            + ' Make flashcards, quiz questions, worked examples and study guide sections only about what is on these new pages, and do not repeat anything already in the pack.'
+            + (have.length ? '\nAlready in the pack:\n- ' + have.join('\n- ') : '')
+            + '\nBuild the JSON for the new material now.';
+        } else ask += ' Build the study pack JSON now.';
+        content.push({ text: ask });
         if (rid) await usage(env, { op: 'putResult', id: b.installId, rid, data: { state: 'working' } });
 
         // Runs under waitUntil so the pack still finishes (and is saved for pickup) if the phone disconnects.
@@ -352,7 +351,7 @@ export default {
             if (rid) await usage(env, { op: 'putResult', id: b.installId, rid, data: { state: 'failed', message: out.body.message } });
             return out;
           }
-          if (!pack.flashcards.length && !pack.quiz.length) {
+          if (!pack.flashcards.length && !pack.quiz.length && !pack.homework.items.length) {
             await refund('pack');
             const out = { status: 422, body: { error: 'unreadable', message: pack.notes || 'The pages were too hard to read. Try again in better light, one page at a time.' } };
             if (rid) await usage(env, { op: 'putResult', id: b.installId, rid, data: { state: 'failed', message: out.body.message } });
@@ -365,32 +364,6 @@ export default {
         if (ctx && ctx.waitUntil) ctx.waitUntil(job);
         const out = await job;
         return json(out.body, out.status, cors);
-      }
-
-      if (path === '/grade') {
-        const imgs = Array.isArray(b.images) ? b.images : [];
-        if (!imgs.length || imgs.length > 4) return json({ error: 'bad_images', message: 'Add 1 to 4 photos of the finished worksheet.' }, 400, cors);
-        if (imgs.some((x) => typeof x !== 'string' || x.length > MAX_IMAGE_CHARS)) return json({ error: 'too_big', message: 'A photo is too large.' }, 413, cors);
-        const u = await take('grade');
-        if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s homework checks.') }, 429, cors);
-        const content = [];
-        imgs.forEach((data, i) => { content.push({ text: 'Worksheet photo ' + (i + 1) + ':' }); content.push({ inlineData: { mimeType: 'image/jpeg', data } }); });
-        const ref = clip(b.reference, 6000);
-        content.push({ text: 'Subject: ' + (subject || 'not given') + '. Grade: ' + (grade || 'not given') + '.\nTopic names to use for "topic" when they fit: ' + (Array.isArray(b.topics) && b.topics.length ? b.topics.slice(0, 8).map((t) => clip(t, 60)).join('; ') : 'none, make up short ones') + '.\nReference notes from the study pack:\n' + (ref || 'none') + '\nCheck the homework now.' });
-        try {
-          const r = extractJson(await callModel(env, SYSTEM_GRADE + (es ? LANG_ES + GRADE_ES_LIST : ''), content, SCHEMA_GRADE));
-          const items = (Array.isArray(r.items) ? r.items : []).slice(0, 40).map((x) => ({
-            num: clip(x && x.num, 20), q: clip(x && x.q, 250), childAnswer: clip(x && x.childAnswer, 200),
-            status: ['right', 'wrong', 'unsure'].includes(x && x.status) ? x.status : 'unsure',
-            rightAnswer: clip(x && x.rightAnswer, 250), whyWrong: clip(x && x.whyWrong, 300), parentTip: clip(x && x.parentTip, 250), topic: clip(x && x.topic, 60), steps: cleanSteps(x && x.steps),
-          })).filter((x) => x.q || x.childAnswer);
-          if (!items.length) throw new Error('empty');
-          return json({ summary: clip(r.summary, 300), items }, 200, cors);
-        } catch (e) {
-          console.log('grade failed', String(e && e.message));
-          await refund('grade');
-          return json({ error: 'generation_failed', message: 'Could not read that worksheet. You were not charged. Try a flat, well-lit photo of one page.' }, 502, cors);
-        }
       }
 
       if (path === '/more') {
@@ -419,7 +392,8 @@ export default {
 
 /* ---------- Durable Object: counts usage so one install cannot run up the bill ---------- */
 // Keys (the date is always the last part, so old keys can be cleaned up):
-//   p|m|g|t:<installId>:<YYYY-MM>  monthly use per install (kept 13 months)
+//   p|m:<installId>:<YYYY-MM>      monthly use per install (kept 13 months; old g: and t: keys from
+//                                  homework checks and teach-back are still swept)
 //   d:<YYYY-MM-DD>                 whole-service calls per day (kept 2 days)
 //   i:<ipHash>:<YYYY-MM-DD>        calls per hashed network address per day (kept 2 days)
 //   n:<ipHash>:<YYYY-MM-DDTHH:MM>  calls per hashed network address per minute (kept 1 hour)
@@ -480,14 +454,14 @@ export class Usage {
 
     const now = new Date();
     const ym = now.toISOString().slice(0, 7), ymd = now.toISOString().slice(0, 10), ymdhm = now.toISOString().slice(0, 16);
-    const PFX = { pack: 'p', more: 'm', grade: 'g', teach: 't' }, CAP = { pack: 'packs', more: 'more', grade: 'grade', teach: 'teach' };
+    const PFX = { pack: 'p', more: 'm' }, CAP = { pack: 'packs', more: 'more' };
     const key = (k) => PFX[k] + ':' + b.id + ':' + ym, kDay = 'd:' + ymd;
     const kIpDay = b.ip ? 'i:' + b.ip + ':' + ymd : null, kIpMin = b.ip ? 'n:' + b.ip + ':' + ymdhm : null;
     const caps = b.caps || {};
     const used = {};
     for (const k of Object.keys(PFX)) used[k] = (await st.get(key(k))) || 0;
     const d = (await st.get(kDay)) || 0;
-    const left = () => ({ packsLeft: Math.max(0, caps.packs - used.pack), moreLeft: Math.max(0, caps.more - used.more), gradeLeft: Math.max(0, caps.grade - used.grade), teachLeft: Math.max(0, caps.teach - used.teach) });
+    const left = () => ({ packsLeft: Math.max(0, caps.packs - used.pack), moreLeft: Math.max(0, caps.more - used.more) });
     if (b.op === 'peek') return out({ ok: true, ...left() });
     if (b.op === 'take') {
       if (!PFX[b.kind]) return out({ ok: false, reason: 'bad_kind' });

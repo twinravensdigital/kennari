@@ -220,6 +220,8 @@ header h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sheet textarea{min-height:90px;resize:vertical}
 @keyframes shfade{from{opacity:0}}@keyframes shup{from{transform:translateY(40px);opacity:.4}}
 .homeact{display:flex;gap:10px;margin-bottom:14px}.homeact .btn{flex:1}.homeact .btn.sec{flex:0 0 auto;width:auto;padding:13px 14px}
+.hwtip{background:#e6f7f4;border:1px solid #a8e3d8;color:#0b5c50;border-radius:12px;padding:10px 12px;margin:10px 0 4px;font-size:14px;line-height:1.4}.hwtip b{display:block;margin-bottom:2px}
+.hwcard{border-left:5px solid #12a594}.hwline .x{margin-left:auto;background:none;border:0;color:#9aa0ab;font-size:16px;padding:0 4px;cursor:pointer}
 .hint{background:#e4e7ff;border:1px solid #b9bffa;color:#2c3590;border-radius:12px;padding:10px 12px;margin:-4px 0 14px;font-size:14px}
 .subhead{display:flex;align-items:center;gap:8px;margin:0 0 12px}.subhead b{font-size:17px}
 .linkrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -251,8 +253,6 @@ header h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fcam" accept="image/*" capture="environment" class="hide">
 <input type="file" id="fgal" accept="image/*" multiple class="hide">
-<input type="file" id="hcam" accept="image/*" capture="environment" class="hide">
-<input type="file" id="hgal" accept="image/*" multiple class="hide">
 <input type="file" id="fimp" accept="application/json,.json" class="hide">
 <script src="config.js"></script>
 <script>
@@ -298,11 +298,13 @@ function nextKidColor(){return KIDCOL[kids().length%KIDCOL.length];}
 
 /* ---------- state ---------- */
 var V={name:'home'};            // current view
-var draft={subject:'',grade:'',note:'',date:'',pages:[]};
+var draft={subject:'',grade:'',note:'',date:'',pages:[],addTo:''};
 var usageLeft=null;
 var SUBJECTS=['Math','Reading','English / Grammar','Science','Social Studies','Spelling','Vocabulary','Foreign language','Other'];
 var GRADES=['K','1','2','3','4','5','6','7','8','9','10','11','12'];
-function freshDraft(){var k=curKid()||{};return {subject:k.lastSubject||'Math',grade:k.grade||'4',note:'',date:'',pages:[]};}
+function freshDraft(p){var k=curKid()||{};if(p)return {subject:p.subject,grade:p.grade,note:'',date:'',pages:[],addTo:p.id};return {subject:k.lastSubject||'Math',grade:k.grade||'4',note:'',date:'',pages:[],addTo:''};}
+// "Add pages" to a pack the parent already has. Keeps photos already picked for the same pack.
+function startAdd(p){if(!p||p.kind==='hw')return;if(draft.addTo!==p.id)draft=freshDraft(p);V={name:'new',id:p.id};render();}
 
 /* ---------- sheets (replace browser prompt/confirm) ---------- */
 var SH=null;
@@ -350,9 +352,8 @@ function render(){
   else if(V.name==='drill')h=vDrill();
   else if(V.name==='take')h=vTake();
   else if(V.name==='hw')h=vHw();
-  else if(V.name==='teach')h=vTeach();
   else if(V.name==='settings')h=vSettings();
-  a.innerHTML=h;window.scrollTo(0,0);var R=(V.take&&V.take.res)||(V.drill&&V.drill.res)||(V.hw&&V.hw.fin)||(V.teach&&V.teach.fin);if(R&&!R.shown){R.shown=true;if(R.pct>=60)burst(R.pct===100?70:42);}
+  a.innerHTML=h;window.scrollTo(0,0);var R=(V.take&&V.take.res)||(V.drill&&V.drill.res)||(V.hw&&V.hw.fin);if(R&&!R.shown){R.shown=true;if(R.pct>=60)burst(R.pct===100?70:42);}
 }
 function rerenderKeep(){var y=window.scrollY;render();window.scrollTo(0,y);}
 
@@ -363,7 +364,7 @@ var STICKERS=['🦊','🚀','🦉','🐢','🌟','🦄','🐙','🍕','🏆','�
 var PRAISE=['Yes!','Nailed it!','Great!','Awesome!','Right on!'];
 function burst(n){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;var cols=[COL.coral,COL.amber,COL.teal,COL.indigo,'#d6477f'],w=document.createElement('div');w.className='confetti';for(var i=0;i<(n||28);i++){var e=document.createElement('i'),a=Math.random()*Math.PI*2,d=70+Math.random()*190;e.style.cssText='--x:'+(Math.cos(a)*d).toFixed(0)+'px;--y:'+(Math.sin(a)*d-100).toFixed(0)+'px;--r:'+(Math.random()*720-360).toFixed(0)+'deg;background:'+cols[i%5]+';left:50%;top:40%;animation-delay:'+(Math.random()*.12).toFixed(2)+'s';w.appendChild(e);}document.body.appendChild(w);setTimeout(function(){if(w.parentNode)w.parentNode.removeChild(w);},1800);}catch(e){}}
 function gradeOf(pct){return pct>=90?['A','Superstar!']:pct>=80?['B','Great work!']:pct>=70?['C','Nice job. Getting there!']:pct>=60?['D','Good effort. Practice makes it stick!']:['','Every try makes you stronger!'];}
-// o.noHistory: do not add to the progress chart (teach-back). Stickers still count.
+// o.noHistory: do not add to the progress chart. Stickers still count.
 function finishRun(p,right,total,kind,o){
   o=o||{};var pct=total?Math.round(right/total*100):0,prev=null;
   if(p&&!o.noHistory){
@@ -379,7 +380,7 @@ function finishRun(p,right,total,kind,o){
   save();
   return {right:right,total:total,pct:pct,kind:kind,sticker:s,title:p?p.title:(o.title||''),kidName:kd.name||'',prevPct:prev&&prev.total?Math.round(prev.right/prev.total*100):null};
 }
-var KINDNAME={quiz:'Practice quiz',homework:'Homework check',teach:'Teach-back','out loud':'Out-loud quiz'};
+var KINDNAME={quiz:'Practice quiz',homework:'Homework check','out loud':'Out-loud quiz'};
 function reportHtml(r){
   var g=gradeOf(r.pct),stars=r.pct>=90?3:(r.pct>=70?2:(r.pct>=40?1:0));
   var h='<div class="report"><img class="rlogo" src="icon-192.png" alt="">'+(g[0]?'<div class="stamp">'+g[0]+'</div>':'<div class="stamp pen">Keep<br>going</div>');
@@ -392,7 +393,7 @@ function reportHtml(r){
 }
 var KINDSHORT={quiz:'Quiz','out loud':'Aloud',homework:'HW'};
 function histHtml(p){
-  var all=(p.history||[]).filter(function(x){return x.kind!=='teach';}),hs=all.slice(-10);if(!hs.length)return '';
+  var all=p.history||[],hs=all.slice(-10);if(!hs.length)return '';
   var best=0;all.forEach(function(x){if(x.total)best=Math.max(best,Math.round(x.right/x.total*100));});
   return '<div class="card"><h2>Progress</h2><div class="hist">'+hs.map(function(x){var pc=x.total?Math.round(x.right/x.total*100):0;return '<div class="hb"><i style="--p:'+(pc/100)+';background:'+(pc>=80?COL.teal:(pc>=60?COL.amber:COL.coral))+'"></i><span>'+pc+'<small>'+(KINDSHORT[x.kind]||'')+'</small></span></div>';}).join('')+'</div><div class="small mute">Last '+hs.length+' quizzes and homework checks, newest on the right. Best score: '+best+'%. Show your child how far they have come.</div></div>';
 }
@@ -417,10 +418,10 @@ function vHome(){
   var h=head(APP)+kidRow();
   if(st.nameHint)h+='<div class="hint">Tap <b>'+esc((curKid()||{}).name)+'</b> to add your child\'s name and grade. Add a pill for each child.</div>';
   var mine=st.packs.filter(function(p){return p.kid===st.activeKid;});
-  h+='<div class="homeact"><button class="btn" data-act="new">+ New study pack</button><button class="btn sec" data-act="hwhome">&#10003; Check homework</button></div>';
-  if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free pack'+(usageLeft===1?'':'s')+' left this month</div>';
+  h+='<div class="homeact"><button class="btn" data-act="new">+ New study pack</button></div>';
+  if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free scan'+(usageLeft===1?'':'s')+' left this month</div>';
   if(!mine.length){
-    h+='<div class="hero"><img src="icon-512.png" alt=""><b>Be the best parent-teacher you can be</b><span>Photograph the page. Teach with confidence.</span></div><div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li><li>Snap finished homework and Kennari marks it.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
+    h+='<div class="hero"><img src="icon-512.png" alt=""><b>Be the best parent-teacher you can be</b><span>Photograph the page. Teach with confidence.</span></div><div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li><li>Include finished homework in your photos and Kennari marks your child\'s answers. Misses become practice.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
   }
   mine.slice().sort(function(a,b){return b.created-a.created;}).forEach(function(p){
     var sc=SUBST[p.subject]||SUBST.Other;
@@ -433,22 +434,29 @@ function vHome(){
 
 function selOpts(list,cur){return list.map(function(s){return '<option'+(s===cur?' selected':'')+'>'+esc(s)+'</option>';}).join('');}
 function vNew(){
-  var h=head('New study pack','home');
-  h+='<div class="card"><label style="margin-top:0" for="dsub">Subject</label><select id="dsub">'+selOpts(SUBJECTS,draft.subject)+'</select>';
-  h+='<label for="dgr">Grade</label><select id="dgr">'+selOpts(GRADES,draft.grade)+'</select>';
-  h+='<label for="ddt">Test date (optional)</label><input type="date" id="ddt" value="'+esc(draft.date)+'">';
-  h+='<label for="dnt">What is the test on? (optional)</label><input type="text" id="dnt" maxlength="120" placeholder="e.g. fractions, chapter 5" value="'+esc(draft.note)+'"></div>';
+  var ap=draft.addTo?getPack(draft.addTo):null,h;
+  if(draft.addTo&&!ap)draft=freshDraft();
+  if(ap){
+    h=head('Add pages','pack')+'<div class="card"><h2>'+esc(ap.title)+'</h2><p class="mute" style="margin:0">New pages are added to this pack: more flash cards, quiz questions and study guide sections. Your child\'s progress stays.</p></div>';
+  }else{
+    h=head('New study pack','home');
+    h+='<div class="card"><label style="margin-top:0" for="dsub">Subject</label><select id="dsub">'+selOpts(SUBJECTS,draft.subject)+'</select>';
+    h+='<label for="dgr">Grade</label><select id="dgr">'+selOpts(GRADES,draft.grade)+'</select>';
+    h+='<label for="ddt">Test date (optional)</label><input type="date" id="ddt" value="'+esc(draft.date)+'">';
+    h+='<label for="dnt">What is the test on? (optional)</label><input type="text" id="dnt" maxlength="120" placeholder="e.g. fractions, chapter 5" value="'+esc(draft.note)+'"></div>';
+  }
   h+='<div class="card"><h2>Pages</h2><div class="small mute">Add up to 12 pages. Good light, whole page in view.</div>';
+  h+='<div class="hwtip"><b>&#10003; Finished homework? Add it too.</b> If a page has your child\'s answers on it, Kennari marks them, and the ones they missed become practice. Tip: cover your child\'s name first.</div>';
   h+='<div class="row" style="margin-top:10px"><button class="btn sec" data-act="cam">Take photo</button><button class="btn sec" data-act="gal">From gallery</button></div>';
   h+='<div class="thumbs">'+draft.pages.map(function(p,i){return '<div><img alt="Page '+(i+1)+'" src="'+p+'"><button data-act="rmpage" data-i="'+i+'" aria-label="Remove page '+(i+1)+'">&times;</button></div>';}).join('')+'</div></div>';
-  h+='<button class="btn" data-act="build"'+(draft.pages.length?'':' disabled')+'>Build study pack</button>';
-  h+='<p class="small mute center">Photos are sent only to make the pack and are not saved.'+(st.coachLang==='es'?' Parent Coach will be in Spanish.':'')+'</p>';
+  h+='<button class="btn" data-act="build"'+(draft.pages.length?'':' disabled')+'>'+(ap?'Add to the pack':'Build study pack')+'</button>';
+  h+='<p class="small mute center">'+(ap?'Uses one free scan. ':'')+'Photos are sent only to make the pack and are not saved.'+(st.coachLang==='es'?' Parent Coach will be in Spanish.':'')+'</p>';
   return h;
 }
 var FLIP='<div class="flipbook" aria-hidden="true"><div class="fb-in"><i class="fb-l"></i><i class="fb-r"></i><i class="fb-p"></i><i class="fb-p" style="--d:.8s"></i><i class="fb-p" style="--d:1.6s"></i></div></div>';
 function vBusy(){
   var B=V.busy||{};
-  return head(B.reconnecting?'Reconnecting…':'Building…')+'<div class="card center" role="status">'+FLIP+'<b>'+(B.reconnecting?'Checking on your pack':'Reading the pages')+'</b><p class="small mute">'+(B.reconnecting?'The connection dropped. Kennari is checking whether your pack finished.':'This takes 20 seconds to a minute, longer for many pages. If you leave the app, your pack will still show up when it is done.')+'</p><button class="btn sec stop" data-act="stopbuild">Stop waiting</button></div>';
+  return head(B.reconnecting?'Reconnecting…':(B.add?'Adding pages…':'Building…'))+'<div class="card center" role="status">'+FLIP+'<b>'+(B.reconnecting?'Checking on your pack':(B.add?'Reading the new pages':'Reading the pages'))+'</b><p class="small mute">'+(B.reconnecting?'The connection dropped. Kennari is checking whether your pack finished.':'This takes 20 seconds to a minute, longer for many pages. If you leave the app, your pack will still show up when it is done.')+'</p><button class="btn sec stop" data-act="stopbuild">Stop waiting</button></div>';
 }
 
 function mastery(p){return readiness(p).pct;}
@@ -498,12 +506,11 @@ function readiness(p){
     var parts=[],w=[],act=false,cardsSeen=false;
     if(t.cards.length){var sc=0;t.cards.forEach(function(c){sc+=Math.min(3,c.box||0);if((c.box||0)>0||(c.miss||0)>0)act=cardsSeen=true;});parts.push(sc/(t.cards.length*3));w.push(2);}
     var qs=t.quiz.filter(function(q){return q.seen;});if(qs.length){act=true;parts.push(qs.filter(function(q){return !q.missed;}).length/qs.length);w.push(2);}
-    var tb=(p.teach||[]).filter(function(x){return x.topic===t.name;}).slice(-1)[0];if(tb){act=true;parts.push(tb.score/3);w.push(1);}
     var hr=lastHwRatio(p,t.name);if(hr!=null){act=true;parts.push(hr);w.push(2);}
     var sco=null;if(act){var A=0,B=0;parts.forEach(function(x,i){A+=x*w[i];B+=w[i];});sco=A/B;started=true;}
     tot+=sco||0;var lv=lvOf(sco);
     var missed=t.cards.some(function(c){return (c.miss||0)>0&&(c.box||0)<2;})||t.quiz.some(function(q){return q.missed;});
-    return {name:t.name,s:sco,pct:Math.round((sco||0)*100),label:lv.label,color:lv.bar,tc:lv.txt,cardsSeen:cardsSeen,missed:missed,taught:(p.teach||[]).some(function(x){return x.topic===t.name;})};
+    return {name:t.name,s:sco,pct:Math.round((sco||0)*100),label:lv.label,color:lv.bar,tc:lv.txt,cardsSeen:cardsSeen,missed:missed};
   });
   var ov=rows.length?tot/rows.length:0,lv=lvOf(started?ov:null);
   var sorted=rows.slice().sort(function(a,b){return (a.s==null?-1:a.s)-(b.s==null?-1:b.s);}),pick=sorted[0],tn;
@@ -511,7 +518,6 @@ function readiness(p){
   else if(pick.s!=null&&pick.s>=.75)tn={text:'Looking great. A quick practice quiz keeps it fresh.',btn:'Take the practice quiz',attr:'data-act="take"'};
   else if(!pick.cardsSeen&&pick.s==null)tn={text:'Start with '+pick.name+'. Skim the Parent Coach notes below, then quiz your child out loud (about 10 minutes).',btn:'Quiz out loud on '+pick.name,attr:'data-act="drilltopic" data-topic="'+esc(pick.name)+'"'};
   else if(pick.missed)tn={text:'Spend 10 minutes on '+pick.name+'. Go back over what they missed.',btn:'Quiz out loud on '+pick.name,attr:'data-act="drilltopic" data-topic="'+esc(pick.name)+'"'};
-  else if(!pick.taught&&pick.name!=='Everything')tn={text:'Ask your child to teach you '+pick.name+' in their own words.',btn:'Try a teach-back',attr:'data-act="teachtopic" data-topic="'+esc(pick.name)+'"'};
   else tn={text:'Take the practice quiz to see where '+pick.name+' stands.',btn:'Take the practice quiz',attr:'data-act="take"'};
   return {pct:Math.round((started?ov:0)*100),started:started,label:lv.label,color:lv.bar,tc:lv.txt,rows:rows,order:sorted.map(function(r){return r.name;}).filter(function(n){return n!=='Everything';}),tonight:tn};
 }
@@ -548,22 +554,27 @@ function exHtml(p){
   return h+'</div>';
 }
 function tCoach(p){
-  var b=p.brief||{},h=readyCard(p)+exHtml(p)+planCard(p)+weakCard(p);
+  var b=p.brief||{},h=pendingHwCard(p)+readyCard(p)+exHtml(p)+planCard(p)+weakCard(p);
   if((b.whatToKnow||[]).length)h+='<div class="card"><h2>What the test likely covers</h2><ul>'+b.whatToKnow.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
   if((b.explainItSimply||[]).length){h+='<div class="card"><h2>Say it like this</h2>';b.explainItSimply.forEach(function(e){h+='<div style="margin:10px 0"><b>'+esc(e.concept)+'</b><div class="say">&ldquo;'+esc(e.say)+'&rdquo;</div>'+(e.example?'<div class="small mute">Example: '+esc(e.example)+'</div>':'')+'</div>';});h+='</div>';}
   if((p.taught||[]).length){h+='<div class="card"><h2>How you learned it vs. how it is taught now</h2>';p.taught.forEach(function(t){h+='<div class="vs">'+(t.topic?'<div class="t">'+esc(t.topic)+'</div>':'')+'<div class="then"><span class="lab">The way you probably learned it</span>'+esc(t.oldWay)+'</div><div class="now"><span class="lab">The way it is taught now</span>'+esc(t.newWay)+'</div>'+(t.tip?'<div class="tip">Bridge: '+esc(t.tip)+'</div>':'')+'</div>';});h+='</div>';}
   else if(b.howSchoolsTeachIt)h+='<div class="card"><h2>The way it may be taught now</h2><p style="margin:0">'+esc(b.howSchoolsTeachIt)+'</p></div>';
   if((b.commonMistakes||[]).length)h+='<div class="card"><h2>Mistakes kids often make</h2><ul>'+b.commonMistakes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
-  h+='<button class="btn" data-act="drill">Quiz your child out loud</button><div class="row" style="margin-top:12px"><button class="btn sec" data-act="teachstart">Teach-back</button><button class="btn sec" data-act="hw">Check homework</button></div>';
+  h+='<button class="btn" data-act="drill">Quiz your child out loud</button><button class="btn sec" data-act="addpages" style="margin-top:12px">+ Add pages or finished homework</button>';
   h+='<div class="row" style="margin-top:12px">'+((p.guide||[]).length||(p.examples||[]).length?'<button class="btn sec" data-act="printguide">&#128424; Study guide</button>':'')+((p.quiz||[]).length?'<button class="btn sec" data-act="printquiz">&#128424; Quiz</button>':'')+'</div>';
   return h;
+}
+// Shown when the last scan had the child's finished homework on it and the marks have not been saved yet.
+function pendingHwCard(p){
+  var P=p.pendingHw;if(!P||!(P.items||[]).length)return '';
+  var c=hwCounts(P),n=c.right+c.wrong;
+  return '<div class="card hwcard"><h2>&#10003; Homework checked</h2><p style="margin:0 0 4px">Kennari found your child\'s answers on the pages'+(n?': <b>'+c.right+' of '+n+' right</b>':'')+'.'+(c.unsure?' '+c.unsure+' need'+(c.unsure===1?'s':'')+' your eye.':'')+'</p><p class="small mute" style="margin-top:0">Look over the marks, fix any Kennari got wrong, then save. The misses become practice.</p><button class="btn" data-act="hwreview">Review the marks</button></div>';
 }
 function tHwPack(p){
   var w=weakList(p),last=(p.history||[]).filter(function(x){return x.kind==='homework';}).slice(-1)[0];
   var h='<div class="card"><h2>Homework check</h2><p class="mute" style="margin-top:0">'+(last?last.right+' of '+last.total+' right. ':'')+(w.length?'The missed questions are below so you can practice them.':'Everything here has been practiced. Nice work!')+'</p>'+(p.summary?'<div class="say">'+esc(p.summary)+'</div>':'')+'</div>';
   h+=tWeak(p);
   if((p.quiz||[]).length)h+='<button class="btn sec" data-act="take" style="margin-top:12px">Practice quiz on these</button>';
-  h+='<button class="btn sec" data-act="hw" style="margin-top:12px">Check another worksheet</button>';
   return h+histHtml(p);
 }
 
@@ -632,7 +643,7 @@ function makePlan(p){
     else if(rest===1&&i>0)t=[{t:'Quiz out loud on weak spots (10 min)',act:'drillweak'},{t:'Skim the study guide',act:'tab',arg:'guide'},{t:'Early bedtime'}];
     else if(i===0)t=[{t:'Read the Parent Coach (5 min)'},T?{t:'Quiz out loud on '+T+' (10 min)',act:'drilltopic',arg:T}:{t:'Go through the flash cards once (10 min)',act:'tab',arg:'cards'}];
     else if(i%3===1)t=[T?{t:'Quiz out loud on '+T+' (10 min)',act:'drilltopic',arg:T}:{t:'Quiz out loud on cards that are due (10 min)',act:'drill'}];
-    else if(i%3===2)t=[T?{t:'Teach-back: have them explain '+T+' (5 min)',act:'teachtopic',arg:T}:{t:'Teach-back (5 min)',act:'teachstart'},{t:'Quiz out loud on cards that are due (5 min)',act:'drill'}];
+    else if(i%3===2)t=[(p.guide||[]).length?{t:'Go over the study guide together (5 min)',act:'tab',arg:'guide'}:{t:'Read the Parent Coach tips (5 min)'},{t:'Quiz out loud on cards that are due (5 min)',act:'drill'}];
     else t=[hasQuiz?{t:'Take the practice quiz (10 min)',act:'take'}:{t:'Quiz out loud on cards that are due (10 min)',act:'drill'}];
     days.push({date:date,key:ymd(date),tasks:t});
   }
@@ -832,13 +843,51 @@ async function refreshUsage(){if(!window.KENNARI_API||/yourname/.test(API))retur
 
 /* ---------- building a pack (with pickup if the app was closed) ---------- */
 var BUILD=null;
+function newCard(c,id){return {id:id,topic:c.topic||'',front:c.front,back:c.back,hint:c.hint,source:c.source,check:!!c.check,steps:c.steps||[],box:0,due:0,miss:0};}
 function addPackFromResult(raw,meta){
   var id=uid();
   var pack={id:id,created:Date.now(),title:raw.title,subject:meta.subject,grade:meta.grade,testDate:meta.date||'',notes:raw.notes||'',brief:raw.parentBrief||{},guide:raw.studyGuide||[],
     taught:raw.taughtNow||[],kid:kidById(meta.kid)?meta.kid:(curKid()||{}).id,lang:meta.lang||'en',examples:raw.workedExamples||[],
-    cards:(raw.flashcards||[]).map(function(c,i){return {id:'c'+i,topic:c.topic||'',front:c.front,back:c.back,hint:c.hint,source:c.source,check:!!c.check,steps:c.steps||[],box:0,due:0,miss:0};}),
+    cards:(raw.flashcards||[]).map(function(c,i){return newCard(c,'c'+i);}),
     quiz:(raw.quiz||[]).map(function(q){q.id='q'+uid();q.missed=false;return q;}),planDone:{}};
+  setPendingHw(pack,raw.homework);
   st.packs.push(pack);save();return pack;
+}
+// New pages for a pack the parent already has: new material goes on the end, progress and highlights stay.
+function mergeIntoPack(p,raw){
+  function uniq(a,key){var seen={},out=[];a.forEach(function(x){var k=String(key?key(x):x).toLowerCase().trim();if(k&&!seen[k]){seen[k]=1;out.push(x);}});return out;}
+  var nc=(raw.flashcards||[]).map(function(c){return newCard(c,'c'+uid());});
+  var nq=(raw.quiz||[]).map(function(q){q.id='q'+uid();q.missed=false;return q;});
+  p.cards=(p.cards||[]).concat(nc);p.quiz=(p.quiz||[]).concat(nq);
+  p.guide=(p.guide||[]).concat(raw.studyGuide||[]);
+  p.examples=(p.examples||[]).concat(raw.workedExamples||[]).slice(0,12);
+  p.taught=uniq((p.taught||[]).concat(raw.taughtNow||[]),function(t){return t.topic+'|'+t.oldWay;}).slice(0,6);
+  var b=p.brief=p.brief||{},nb=raw.parentBrief||{};
+  b.whatToKnow=uniq((b.whatToKnow||[]).concat(nb.whatToKnow||[])).slice(0,10);
+  b.explainItSimply=uniq((b.explainItSimply||[]).concat(nb.explainItSimply||[]),function(e){return e.concept;}).slice(0,12);
+  b.commonMistakes=uniq((b.commonMistakes||[]).concat(nb.commonMistakes||[])).slice(0,10);
+  if(!b.howSchoolsTeachIt&&nb.howSchoolsTeachIt)b.howSchoolsTeachIt=nb.howSchoolsTeachIt;
+  if(raw.notes)p.notes=raw.notes;
+  setPendingHw(p,raw.homework);
+  save();return {cards:nc.length,quiz:nq.length};
+}
+// The child's answers found on the scanned pages wait here until the parent looks them over and saves.
+function setPendingHw(p,hw){
+  var items=((hw&&hw.items)||[]).filter(function(it){return it&&(it.q||it.childAnswer);}).map(function(it){var o={num:it.num||'',q:it.q||'',childAnswer:it.childAnswer||'',status:['right','wrong','unsure'].indexOf(it.status)>=0?it.status:'unsure',rightAnswer:it.rightAnswer||'',whyWrong:it.whyWrong||'',parentTip:it.parentTip||'',topic:it.topic||'',steps:it.steps||[]};o.topic=fuzzyTopic(p,o.topic)||o.topic;return o;});
+  if(!items.length)return;
+  var P=p.pendingHw;
+  if(P&&(P.items||[]).length){P.items=P.items.concat(items).slice(-60);if(hw.summary)P.summary=hw.summary;}
+  else p.pendingHw={d:Date.now(),summary:hw.summary||'',items:items};
+}
+function packContext(p){
+  return {title:p.title,topics:topicsOf(p).map(function(t){return t.name;}).filter(function(n){return n!=='Everything';}),
+    items:(p.cards||[]).map(function(c){return c.front;}).concat((p.quiz||[]).filter(function(q){return !q.hw;}).map(function(q){return q.q;})).slice(0,80)};
+}
+// Where to go once a scan is done: the homework marks first if there are any, otherwise the pack.
+function openBuilt(pack,added){
+  if(added)toast(added.cards||added.quiz?'Added '+added.cards+' flash card'+(added.cards===1?'':'s')+' and '+added.quiz+' quiz question'+(added.quiz===1?'':'s')+'.':'The new pages were added.');
+  if(pack.pendingHw&&(pack.pendingHw.items||[]).length)openHwReview(pack);
+  else{V={name:'pack',id:pack.id,tab:'coach'};render();}
 }
 async function pollResult(rid,maxMs){
   var t0=Date.now();
@@ -849,26 +898,37 @@ async function pollResult(rid,maxMs){
   }
   return {state:'none'};
 }
+// Returns {pack, added} (added is set when pages went into a pack that already existed), or null.
 function finishPending(j){
   var P=st.pending;if(!P)return null;delete st.pending;
-  if(j.state==='done'&&j.pack){var pack=addPackFromResult(j.pack,P.meta);if(typeof j.left==='number')usageLeft=j.left;save();return pack;}
+  if(j.state==='done'&&j.pack){
+    if(typeof j.left==='number')usageLeft=j.left;
+    var into=P.meta.addTo?getPack(P.meta.addTo):null,res;
+    if(into)res={pack:into,added:mergeIntoPack(into,j.pack)};
+    else{if(!j.pack.title)j.pack.title=P.meta.title||'Study pack';res={pack:addPackFromResult(j.pack,P.meta)};}
+    save();return res;
+  }
   save();return null;
 }
 async function build(){
   syncDraftFields();if(!apiReady())return;
-  var kid=curKid();if(kid){kid.grade=draft.grade;kid.lastSubject=draft.subject;}
-  var rid='r'+uid()+'-'+uid(),meta={subject:draft.subject,grade:draft.grade,date:draft.date,note:draft.note,kid:(kid||{}).id,lang:st.coachLang};
+  var ap=draft.addTo?getPack(draft.addTo):null;
+  if(!ap){var kid=curKid();if(kid){kid.grade=draft.grade;kid.lastSubject=draft.subject;}}
+  var rid='r'+uid()+'-'+uid(),meta=ap?{subject:ap.subject,grade:ap.grade,date:'',note:'',kid:ap.kid,lang:st.coachLang,addTo:ap.id,title:ap.title}:{subject:draft.subject,grade:draft.grade,date:draft.date,note:draft.note,kid:(curKid()||{}).id,lang:st.coachLang};
   st.pending={rid:rid,meta:meta,t:Date.now()};save();
   var ctl=window.AbortController?new AbortController():null;BUILD={rid:rid,ctl:ctl};
-  V={name:'busy',busy:{}};render();
+  var back=function(){V=ap&&getPack(ap.id)?{name:'new',id:ap.id}:{name:'new'};render();};
+  V={name:'busy',busy:{add:!!ap}};render();
   try{
-    var j=await post('generate',{installId:installId(),requestId:rid,subject:meta.subject,grade:meta.grade,note:meta.note,lang:meta.lang,images:draft.pages.map(function(d){return d.split(',')[1];})},ctl&&ctl.signal);
+    var body={installId:installId(),requestId:rid,subject:meta.subject,grade:meta.grade,note:meta.note,lang:meta.lang,images:draft.pages.map(function(d){return d.split(',')[1];})};
+    if(ap){body.mode='add';body.existing=packContext(ap);}
+    var j=await post('generate',body,ctl&&ctl.signal);
     if(j._status===202||j.working)j=await pollResult(rid,180000);
     else j.state='done';
     if(BUILD&&BUILD.rid!==rid)return;
-    var pack=finishPending(j);BUILD=null;
-    if(!pack){toast(j.message||'Could not build that pack. Try again.');V={name:'new'};render();return;}
-    draft=freshDraft();V={name:'pack',id:pack.id,tab:'coach'};render();
+    var res=finishPending(j);BUILD=null;
+    if(!res){toast(j.message||(ap?'Could not add those pages. Try again.':'Could not build that pack. Try again.'));back();return;}
+    draft=freshDraft();openBuilt(res.pack,res.added);
   }catch(e){
     if(e&&e.name==='AbortError')return;
     if(e.network&&st.pending&&st.pending.rid===rid){
@@ -876,17 +936,18 @@ async function build(){
       V={name:'busy',busy:{reconnecting:true}};render();
       var r=await pollResult(rid,180000);if(BUILD&&BUILD.rid!==rid)return;BUILD=null;
       var pk=finishPending(r);
-      if(pk){draft=freshDraft();V={name:'pack',id:pk.id,tab:'coach'};render();return;}
-      toast(r.message||'Lost the connection. Check your internet and try again.');V={name:'new'};render();return;
+      if(pk){draft=freshDraft();openBuilt(pk.pack,pk.added);return;}
+      toast(r.message||'Lost the connection. Check your internet and try again.');back();return;
     }
     BUILD=null;if(st.pending&&st.pending.rid===rid){delete st.pending;save();}
-    toast(e.message);V={name:'new'};render();refreshUsage();
+    toast(e.message);back();refreshUsage();
   }
 }
 function stopBuild(){
   var B=BUILD;BUILD=null;if(B&&B.ctl)try{B.ctl.abort();}catch(e){}
-  V={name:'new'};render();
-  if(st.pending){toast('Stopped waiting. If the pack finishes in the next few minutes, it will appear on your home screen.');checkPending();}
+  var ap=draft.addTo?getPack(draft.addTo):null;
+  V=ap?{name:'new',id:ap.id}:{name:'new'};render();
+  if(st.pending){toast(ap?'Stopped waiting. If the pages finish in the next few minutes, they will be added to the pack.':'Stopped waiting. If the pack finishes in the next few minutes, it will appear on your home screen.');checkPending();}
 }
 // On launch (or after "Stop waiting"), pick up a pack that finished while the app was away.
 async function checkPending(){
@@ -895,8 +956,8 @@ async function checkPending(){
   if(BUILD&&BUILD.rid===P.rid)return;
   var j=await pollResult(P.rid,180000);
   if(!st.pending||st.pending.rid!==P.rid||(BUILD&&BUILD.rid===P.rid))return;
-  var pack=finishPending(j);
-  if(pack){draft=freshDraft();toast('Your study pack is ready: '+pack.title);if(V.name==='home'||V.name==='new'){V={name:'pack',id:pack.id,tab:'coach'};render();}}
+  var res=finishPending(j);
+  if(res){var pack=res.pack;draft=freshDraft();toast(res.added?'Your new pages were added to '+pack.title+'.':'Your study pack is ready: '+pack.title);if(V.name==='home'||V.name==='new'||(V.name==='pack'&&V.id===pack.id))openBuilt(pack);}
 }
 
 async function more(){
@@ -909,167 +970,39 @@ async function more(){
   }catch(e){toast(e.message);}
 }
 
-/* ---------- homework check ---------- */
-function packRef(p){if(!p)return '';return ((p.guide||[]).map(function(g){return g.heading+': '+g.points.join('; ');}).join('\n')+'\n'+(p.cards||[]).map(function(c){return c.front+' = '+c.back;}).join('\n')).slice(0,6000);}
+/* ---------- homework marks (from finished homework included in a scan) ---------- */
 function hwWeakItem(it){return {id:'h'+uid(),type:'short',topic:it.topic||'',q:it.q||('Question '+it.num),answer:it.rightAnswer||'Check the worksheet',why:[it.whyWrong,it.parentTip].filter(Boolean).join(' '),source:'',check:!it.rightAnswer,steps:it.steps||[],missed:true,seen:true,hw:true};}
-function startHw(packId){
-  var k=curKid()||{},p=packId?getPack(packId):null;
-  V={name:'hw',id:p?p.id:null,tab:'coach',hw:{pages:[],packId:p?p.id:'',subject:p?p.subject:(k.lastSubject||'Math'),grade:p?p.grade:(k.grade||'4'),from:p?'pack':'home'}};render();
-}
-async function addHwFiles(files){
-  var H=V.hw;if(!H)return;
-  for(var i=0;i<files.length;i++){
-    if(H.pages.length>=4){toast('Four photos is the maximum.');break;}
-    try{H.pages.push(await shrink(files[i],1800));}catch(e){toast('Could not read that photo.');}
-  }
-  syncHwFields();if(V.name==='hw')render();
-}
-function syncHwFields(){var H=V.hw;if(!H)return;var a=$('#hwpack'),b=$('#hwsub'),c=$('#hwgr');if(a)H.packId=a.value;if(b)H.subject=b.value;if(c)H.grade=c.value;var p=H.packId?getPack(H.packId):null;if(p){H.subject=p.subject;H.grade=p.grade;}}
-async function hwGo(){
-  var H=V.hw;if(!H||!H.pages.length||!apiReady())return;syncHwFields();
-  var p=H.packId?getPack(H.packId):null;
-  H.busy=true;render();
-  try{
-    var topics=p?topicsOf(p).map(function(t){return t.name;}).filter(function(n){return n!=='Everything';}):[];
-    var j=await post('grade',{installId:installId(),subject:H.subject,grade:H.grade,reference:packRef(p),topics:topics,lang:st.coachLang,images:H.pages.map(function(d){return d.split(',')[1];})});
-    H.items=j.items.map(function(it){if(p)it.topic=fuzzyTopic(p,it.topic)||it.topic||'';return it;});H.summary=j.summary;
-    var k=curKid();if(k&&!p){k.grade=H.grade;k.lastSubject=H.subject;save();}
-  }catch(e){toast(e.message);}
-  H.busy=false;if(V.name==='hw')render();
+function openHwReview(p){
+  var P=p&&p.pendingHw;if(!P||!(P.items||[]).length){if(p){V={name:'pack',id:p.id,tab:'coach'};render();}return;}
+  // H.items is the pack's own list, so marks the parent fixes are kept even if they leave before saving.
+  V={name:'hw',id:p.id,tab:'coach',hw:{items:P.items,summary:P.summary,packId:p.id,subject:p.subject,grade:p.grade}};render();
 }
 function hwCounts(H){var c={right:0,wrong:0,unsure:0};(H.items||[]).forEach(function(i){c[i.status]++;});return c;}
 function vHw(){
-  var H=V.hw;if(!H)return vHome();
-  var back=H.from==='pack'||V.id?'pack':'home';
-  if(H.busy)return head('Checking…')+'<div class="card center" role="status">'+FLIP+'<b>Reading the worksheet</b><p class="small mute">This takes about 15 to 30 seconds. Keep the app open.</p></div>';
-  if(H.fin){var fp=H.savedTo?getPack(H.savedTo):null;return head('Homework checked',back)+reportHtml(H.fin)+(fp&&weakList(fp).length?'<p class="small mute center" style="margin-top:0">Missed questions are saved under Weak spots.</p><button class="btn" data-act="hwweak">Practice the missed ones</button>':'')+'<button class="btn sec" data-act="hwagain" style="margin-top:12px">Check another worksheet</button><button class="btn sec" data-act="'+back+'" style="margin-top:12px">'+(back==='pack'?'Back to the pack':'Back to home')+'</button>';}
-  if(!H.items){
-    var h=head('Check homework',back)+'<div class="card"><h2>Finished worksheet</h2><p class="mute" style="margin-top:0">Photograph your child\'s completed homework. Lay it flat in good light, one page per photo (up to 4). Kennari marks the answers and turns the wrong ones into practice.</p>';
-    if(!V.id){
-      var mine=st.packs.filter(function(p){return p.kid===st.activeKid&&p.kind!=='hw';});
-      if(mine.length)h+='<label for="hwpack">Goes with a study pack? (optional)</label><select id="hwpack"><option value="">No, just check it</option>'+mine.map(function(p){return '<option value="'+esc(p.id)+'"'+(H.packId===p.id?' selected':'')+'>'+esc(p.title)+'</option>';}).join('')+'</select>';
-      if(!H.packId)h+='<div class="row"><div><label for="hwsub">Subject</label><select id="hwsub">'+selOpts(SUBJECTS,H.subject)+'</select></div><div><label for="hwgr">Grade</label><select id="hwgr">'+selOpts(GRADES,H.grade)+'</select></div></div>';
-      h+='<div style="height:12px"></div>';
-    }
-    h+='<div class="row"><button class="btn sec" data-act="hwcam">Take photo</button><button class="btn sec" data-act="hwgal">From gallery</button></div><div class="thumbs">'+H.pages.map(function(d,i){return '<div><img alt="Worksheet photo '+(i+1)+'" src="'+d+'"><button data-act="hwrm" data-i="'+i+'" aria-label="Remove photo '+(i+1)+'">&times;</button></div>';}).join('')+'</div>';
-    h+='<p class="small mute" style="margin-bottom:0">Tip: fold over or cover your child\'s name before taking the photo.</p></div>';
-    h+='<button class="btn"'+(H.pages.length?'':' disabled')+' data-act="hwgo">Check the homework</button><p class="small mute center">Photos are sent only to check the work and are not saved. Handwriting can be misread, so you can correct any mark.</p>';
-    return h;
-  }
-  var c=hwCounts(H),n=c.right+c.wrong,h2=head('Homework results',back);
+  var H=V.hw;if(!H||!H.items)return vHome();
+  if(H.fin){var fp=H.savedTo?getPack(H.savedTo):null;return head('Homework checked','pack')+reportHtml(H.fin)+(fp&&weakList(fp).length?'<p class="small mute center" style="margin-top:0">Missed questions are saved under Weak spots.</p><button class="btn" data-act="hwweak">Practice the missed ones</button>':'')+'<button class="btn sec" data-act="pack" style="margin-top:12px">Back to the pack</button>';}
+  var c=hwCounts(H),n=c.right+c.wrong,h2=head('Homework marks','pack');
   h2+='<div class="card center"><div class="big">'+c.right+' of '+n+' right</div>'+(H.summary?'<p class="mute" style="margin:0">'+esc(H.summary)+'</p>':'')+(c.unsure?'<p class="small" style="color:var(--warn);margin:8px 0 0">'+c.unsure+' answer'+(c.unsure===1?' was':'s were')+' hard to read. Please mark them below.</p>':'')+'</div>';
-  if(c.wrong)h2+='<div class="say">When you save, the missed answers go into Weak spots for practice. Tap &ldquo;Actually correct&rdquo; if Kennari got one wrong.</div>';
+  h2+='<div class="say">'+(c.wrong?'When you save, the missed answers go into Weak spots for practice. ':'')+'Handwriting can be misread, so tap a button to fix any mark Kennari got wrong.</div>';
   ['wrong','unsure'].forEach(function(s){H.items.forEach(function(it,i){if(it.status!==s)return;
     h2+='<div class="card hwi '+(s==='wrong'?'bad':'unsure')+'"><span class="st">'+(s==='wrong'?'&#10007; Missed':'? Not sure')+'</span><b>'+esc((it.num?it.num+'. ':'')+(it.q||'Question'))+'</b>'+(it.topic?'<div class="small mute">'+esc(it.topic)+'</div>':'')+
       '<div class="ans">They wrote: <b style="color:var(--ink)">'+esc(it.childAnswer||'(blank)')+'</b></div>'+(it.rightAnswer?'<div class="ans">Right answer: <b>'+esc(it.rightAnswer)+'</b></div>':'')+(it.whyWrong?'<div>'+esc(it.whyWrong)+'</div>':'')+(it.parentTip?'<div class="say">'+esc(it.parentTip)+'</div>':'')+stepsBox(it.steps)+
       (s==='wrong'?'<button class="btn sec" data-act="hwflip" data-i="'+i+'" data-to="right" style="margin-top:8px">Actually correct</button>':'<div class="row" style="margin-top:8px"><button class="btn sec" data-act="hwflip" data-i="'+i+'" data-to="right">They got it right</button><button class="btn sec" data-act="hwflip" data-i="'+i+'" data-to="wrong">They got it wrong</button></div>')+'</div>';});});
-  if(c.right){h2+='<div class="card hwi good"><span class="st">&#10003; Right</span>';H.items.forEach(function(it,i){if(it.status==='right')h2+='<div class="hwline"><b>&#10003;</b><span>'+esc((it.num?it.num+'. ':'')+(it.q||'')+(it.childAnswer?' — '+it.childAnswer:''))+'</span></div>';});h2+='</div>';}
-  return h2+'<button class="btn" data-act="hwdone"'+(n?'':' disabled')+'>Save this check</button>';
+  if(c.right){h2+='<div class="card hwi good"><span class="st">&#10003; Right</span>';H.items.forEach(function(it,i){if(it.status==='right')h2+='<div class="hwline"><b>&#10003;</b><span>'+esc((it.num?it.num+'. ':'')+(it.q||'')+(it.childAnswer?' — '+it.childAnswer:''))+'</span><button class="x" data-act="hwflip" data-i="'+i+'" data-to="wrong" aria-label="Mark as wrong" title="Mark as wrong">&#10007;</button></div>';});h2+='</div>';}
+  h2+='<button class="btn" data-act="hwdone"'+(n?'':' disabled')+'>Save these marks</button>';
+  return h2+'<button class="btn sec" data-act="hwdrop" style="margin-top:12px">Don\'t save these marks</button>';
 }
 function hwFinish(){
   var H=V.hw,c=hwCounts(H),n=c.right+c.wrong;if(!n)return;
-  var p=H.packId?getPack(H.packId):null,wrong=H.items.filter(function(i){return i.status==='wrong';});
-  if(!p&&wrong.length){
-    // No study pack: keep the missed questions in a small homework pack so they can be practiced.
-    var k=curKid()||{};
-    p={id:uid(),kind:'hw',created:Date.now(),title:'Homework · '+H.subject+' · '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'}),subject:H.subject,grade:H.grade,kid:k.id,summary:H.summary||'',cards:[],quiz:[],guide:[],brief:{},taught:[],planDone:{}};
-    st.packs.push(p);
-  }
-  if(p){
-    p.quiz=p.quiz||[];wrong.forEach(function(it){p.quiz.push(hwWeakItem(it));});
-    p.hw=p.hw||[];p.hw.push({d:Date.now(),items:H.items.map(function(i){return {t:i.topic||'',s:i.status};})});if(p.hw.length>10)p.hw=p.hw.slice(-10);
-  }
-  H.savedTo=p?p.id:null;if(p)V.id=p.id;
+  var p=getPack(H.packId);if(!p)return;
+  var wrong=H.items.filter(function(i){return i.status==='wrong';});
+  p.quiz=p.quiz||[];wrong.forEach(function(it){p.quiz.push(hwWeakItem(it));});
+  p.hw=p.hw||[];p.hw.push({d:Date.now(),items:H.items.filter(function(i){return i.status!=='unsure';}).map(function(i){return {t:i.topic||'',s:i.status};})});if(p.hw.length>10)p.hw=p.hw.slice(-10);
+  delete p.pendingHw;
+  H.savedTo=p.id;
   H.fin=finishRun(p,c.right,n,'homework',{title:'Homework · '+H.subject});render();
 }
-async function leaveHw(to){
-  var H=V.hw;
-  if(H&&H.items&&!H.fin&&!H.busy){if(!(await ask('Leave without saving?','The marks on this worksheet will be lost.','Leave',true)))return;}
-  if(to==='pack'&&V.id&&getPack(V.id)){V={name:'pack',id:V.id,tab:getPack(V.id).kind==='hw'?'':'coach'};render();}
-  else{V={name:'home'};render();refreshUsage();}
-}
-
-/* ---------- teach-back ---------- */
-var REC=null;
-function teachOptions(p){
-  var o=[],seen={};
-  ((p.brief&&p.brief.explainItSimply)||[]).forEach(function(e){var t=fuzzyTopic(p,e.concept);o.push({concept:e.concept,topic:t});if(t)seen[t]=1;});
-  topicsOf(p).forEach(function(t){if(t.name!=='Everything'&&!seen[t.name]){o.push({concept:t.name,topic:t.name});seen[t.name]=1;}});
-  if(!o.length)o.push({concept:p.title,topic:''});
-  return o.slice(0,10);
-}
-function teachRef(p,concept,topic){
-  var ref=[],e=((p.brief&&p.brief.explainItSimply)||[]).filter(function(x){return x.concept===concept;})[0];
-  if(e){ref.push(e.say);if(e.example)ref.push('Example: '+e.example);}
-  var tp=topicsOf(p).filter(function(t){return t.name===(topic||concept);})[0];
-  if(tp)tp.cards.slice(0,10).forEach(function(c){ref.push(c.front+' -> '+c.back);});
-  if(!ref.length)(p.guide||[]).slice(0,4).forEach(function(g){ref.push(g.heading+': '+g.points.join(' '));});
-  return ref.join('\n').slice(0,1800);
-}
-function startTeach(p,opt){V={name:'teach',id:p.id,tab:'coach',teach:{concept:opt.concept,topic:opt.topic,ref:teachRef(p,opt.concept,opt.topic),text:''}};render();}
-function canListen(){return !!(plug('SpeechRecognition')||window.SpeechRecognition||window.webkitSpeechRecognition);}
-function vTeach(){
-  var p=getPack(V.id),T=V.teach;if(!p||!T)return vHome();
-  if(!T.concept){
-    var h=head('Teach-back','pack')+'<div class="card"><h2>Teach it to me</h2><p class="mute" style="margin-top:0">Kids learn best when they explain an idea in their own words. Pick one and ask your child to teach it to you.</p></div>';
-    teachOptions(p).forEach(function(o,i){h+='<button class="choice c'+(i%4)+'" data-act="teachpick" data-i="'+i+'"><b class="ltr">'+(i+1)+'</b><span>'+esc(o.concept)+'</span></button>';});
-    return h;
-  }
-  if(T.busy)return head('Checking…')+'<div class="card center" role="status">'+FLIP+'<b>Listening to the explanation</b></div>';
-  if(T.res){
-    var r=T.res,h2=head('Teach-back','pack')+'<div class="report" style="padding-top:22px"><div class="rtitle">'+esc(T.concept)+'</div><div class="rstars">'+[0,1,2].map(function(i){return '<span class="'+(i<r.score?'on':'')+'" style="animation-delay:'+(.2+i*.2).toFixed(2)+'s">&#9733;</span>';}).join('')+'</div>';
-    if(r.feedback)h2+='<div class="say" style="text-align:left">'+esc(r.feedback)+'</div>';
-    if(r.gotRight.length)h2+='<div style="text-align:left"><b>They got right</b><div class="chips">'+r.gotRight.map(function(x){return '<span class="chp ok">&#10003; '+esc(x)+'</span>';}).join('')+'</div></div>';
-    if(r.missing.length)h2+='<div style="text-align:left"><b>To add next time</b><div class="chips">'+r.missing.map(function(x){return '<span class="chp add">'+esc(x)+'</span>';}).join('')+'</div></div>';
-    if(r.tryAsking)h2+='<div style="text-align:left;margin-top:8px"><b>Ask next</b><div class="say">'+esc(r.tryAsking)+(canSpeak()?' <button class="rd" data-act="speak" data-t="'+esc(r.tryAsking)+'" data-l="'+(T.lang||'en')+'" aria-label="Read aloud">&#128266;</button>':'')+'</div></div>';
-    if(T.fin&&T.fin.sticker)h2+='<div class="newsticker"><span>'+T.fin.sticker+'</span> New sticker for the sticker book!</div>';
-    return h2+'</div><button class="btn" data-act="teachstart">Teach another idea</button><button class="btn sec" data-act="pack" style="margin-top:12px">Back to the pack</button>';
-  }
-  var line='Pretend I have never heard of '+T.concept+'. Can you teach it to me?';
-  var h3=head('Teach-back','pack')+'<div class="card"><h2>'+esc(T.concept)+'</h2><div class="say">Say to your child: &ldquo;Pretend I have never heard of <b>'+esc(T.concept)+'</b>. Can you teach it to me?&rdquo;'+(canSpeak()?' <button class="rd" data-act="speak" data-t="'+esc(line)+'">&#128266; Read aloud</button>':'')+'</div>';
-  h3+='<label for="tbtext">What did your child say?</label><textarea id="tbtext" placeholder="Type what they said, or tap Listen and let them talk.">'+esc(T.text||'')+'</textarea>';
-  if(canListen())h3+='<button class="btn sec" data-act="teachlisten" id="tblisten" style="margin-top:10px">'+(REC?'&#9632; Stop listening':'&#127908; Listen to my child')+'</button>';
-  h3+='<button class="btn" data-act="teachcheck" style="margin-top:12px">Check their explanation</button></div><p class="small mute center">Not graded. It is just practice, and friendly feedback comes back.</p>';
-  return h3;
-}
-function setListenBtn(on){var btn=$('#tblisten');if(btn)btn.innerHTML=on?'&#9632; Stop listening':'&#127908; Listen to my child';}
-async function teachListen(){
-  var NSR=plug('SpeechRecognition'),ta=$('#tbtext');if(!ta)return;
-  if(REC){var r0=REC;REC=null;try{if(r0.native)await NSR.stop();else r0.stop();}catch(e){}setListenBtn(false);return;}
-  if(NSR){
-    try{
-      var av=await NSR.available();if(!av||!av.available){toast('Speech recognition is not available. Use the microphone on your keyboard.');return;}
-      var perm=await NSR.checkPermissions();if(perm.speechRecognition!=='granted'){perm=await NSR.requestPermissions();if(perm.speechRecognition!=='granted'){toast('Microphone permission is needed to listen.');return;}}
-      var base=ta.value.trim(),cur='',hs=[];REC={native:true,hs:hs};setListenBtn(true);
-      hs.push(await NSR.addListener('partialResults',function(d){cur=(d&&d.matches&&d.matches[0])||cur;var t=$('#tbtext');if(t)t.value=(base?base+' ':'')+cur;}));
-      hs.push(await NSR.addListener('listeningState',function(s){if(s&&s.status==='stopped'){hs.forEach(function(x){try{x.remove();}catch(e){}});REC=null;setListenBtn(false);var t=$('#tbtext');if(t&&V.teach)V.teach.text=t.value;}}));
-      await NSR.start({language:'en-US',partialResults:true,popup:false,maxResults:1});
-    }catch(e){REC=null;setListenBtn(false);toast('Could not use the microphone. Try the microphone on your keyboard.');}
-    return;
-  }
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){toast('Tap the microphone on your keyboard to dictate.');return;}
-  var r=new SR(),b2=ta.value;REC=r;r.lang='en-US';r.interimResults=true;r.continuous=true;
-  r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;ta.value=(b2?b2+' ':'')+t;};
-  r.onend=function(){REC=null;setListenBtn(false);};
-  r.onerror=function(){REC=null;setListenBtn(false);toast('Could not use the microphone. Try the microphone on your keyboard.');};
-  try{r.start();setListenBtn(true);}catch(e){REC=null;}
-}
-async function stopListening(){if(!REC)return;var r0=REC;REC=null;try{if(r0.native)await plug('SpeechRecognition').stop();else r0.stop();}catch(e){}}
-async function teachCheck(){
-  var p=getPack(V.id),T=V.teach,ta=$('#tbtext');T.text=((ta&&ta.value)||'').trim();
-  if(T.text.length<3){toast('Type or say what your child explained first.');return;}
-  await stopListening();
-  if(!apiReady())return;
-  T.busy=true;T.lang=st.coachLang;render();
-  try{
-    var j=await post('teach',{installId:installId(),grade:p.grade,concept:T.concept,reference:T.ref,transcript:T.text,lang:st.coachLang});
-    T.res=j;p.teach=p.teach||[];p.teach.push({d:Date.now(),concept:T.concept,topic:T.topic||'',score:j.score});if(p.teach.length>30)p.teach=p.teach.slice(-30);
-    // Every teach-back is saved for readiness; it earns a sticker at 2 or 3 stars but is kept off the quiz chart.
-    T.fin=finishRun(p,j.score,3,'teach',{noHistory:true});
-  }catch(e){toast(e.message);}
-  T.busy=false;if(V.name==='teach')render();
-}
+function leaveHw(){var p=V.id&&getPack(V.id);if(p){V={name:'pack',id:p.id,tab:p.kind==='hw'?'':'coach'};render();}else{V={name:'home'};render();refreshUsage();}}
 
 /* ---------- export, share, print ---------- */
 async function shareFile(name,text,base64,mime,title){
@@ -1087,7 +1020,7 @@ function exportBackup(){shareFile('kennari-backup-'+ymd(new Date())+'.json',JSON
 function sharePack(p){
   // Shares the material only, not the child's scores or notes.
   var c=JSON.parse(JSON.stringify(p));
-  ['history','hw','teach','marks','mynotes','planDone','reminder','lastScore','kid'].forEach(function(k){delete c[k];});
+  ['history','hw','teach','pendingHw','marks','mynotes','planDone','reminder','lastScore','kid'].forEach(function(k){delete c[k];});
   (c.cards||[]).forEach(function(x){x.box=0;x.due=0;x.miss=0;});(c.quiz||[]).forEach(function(q){q.missed=false;q.seen=false;});
   var slug=String(p.title).replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'pack';
   shareFile('kennari-'+slug+'.json',JSON.stringify({kennari:'pack',v:1,pack:c}),null,'application/json','Kennari study pack: '+p.title);
@@ -1115,7 +1048,7 @@ function cleanPackImport(p,kidId){
   if(p.sample)o.sample=true;
   o.history=A(p.history).filter(function(x){return x&&typeof x.total==='number';}).slice(-40).map(function(x){return {d:+x.d||0,right:+x.right||0,total:+x.total||0,kind:s(x.kind,20)};});
   o.hw=A(p.hw).filter(function(x){return x&&Array.isArray(x.items);}).slice(-10).map(function(x){return {d:+x.d||0,items:x.items.map(function(i){return {t:s(i&&i.t,60),s:['right','wrong','unsure'].indexOf(i&&i.s)>=0?i.s:'unsure'};})};});
-  o.teach=A(p.teach).filter(function(x){return x&&typeof x.score==='number';}).slice(-30).map(function(x){return {d:+x.d||0,concept:s(x.concept,150),topic:s(x.topic,60),score:Math.max(0,Math.min(3,x.score))};});
+  if(p.pendingHw&&typeof p.pendingHw==='object'){var pi=A(p.pendingHw.items).filter(function(i){return i&&(i.q||i.childAnswer);}).slice(0,60).map(function(i){return {num:s(i.num,20),q:s(i.q,250),childAnswer:s(i.childAnswer,200),status:['right','wrong','unsure'].indexOf(i.status)>=0?i.status:'unsure',rightAnswer:s(i.rightAnswer,250),whyWrong:s(i.whyWrong,300),parentTip:s(i.parentTip,250),topic:s(i.topic,60),steps:stepsOf(i.steps)};});if(pi.length)o.pendingHw={d:+p.pendingHw.d||0,summary:s(p.pendingHw.summary,300),items:pi};}
   var mk={};if(p.marks&&typeof p.marks==='object')Object.keys(p.marks).forEach(function(k){if(/^\d+-\d+$/.test(k)&&/^[ygps]$/.test(p.marks[k]))mk[k]=p.marks[k];});o.marks=mk;
   var mn={};if(p.mynotes&&typeof p.mynotes==='object')Object.keys(p.mynotes).forEach(function(k){if(/^\d+$/.test(k))mn[k]=strs(p.mynotes[k],200);});o.mynotes=mn;
   if(p.planDone&&typeof p.planDone==='object')Object.keys(p.planDone).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}-\d+$/.test(k))o.planDone[k]=!!p.planDone[k];});
@@ -1233,9 +1166,10 @@ function goBack(){
   if(tourOpen){closeTour();return true;}
   if(V.name==='home')return false;
   if(V.name==='busy'){stopBuild();return true;}
-  if(V.name==='hw'){if(V.hw&&V.hw.busy)return true;leaveHw(V.hw&&(V.hw.from==='pack'||V.id)?'pack':'home');return true;}
+  if(V.name==='hw'){leaveHw();return true;}
+  if(V.name==='new'&&draft.addTo&&getPack(draft.addTo)){syncDraftFields();V={name:'pack',id:draft.addTo,tab:'coach'};render();return true;}
   if(V.name==='pack'&&(V.tab==='plan'||V.tab==='weak')&&getPack(V.id)&&getPack(V.id).kind!=='hw'){V.tab='coach';render();return true;}
-  if((V.name==='drill'||V.name==='take'||V.name==='teach')&&getPack(V.id)){stopListening();V={name:'pack',id:V.id,tab:(V.tab==='coach'||!V.tab)?'coach':V.tab};render();return true;}
+  if((V.name==='drill'||V.name==='take')&&getPack(V.id)){V={name:'pack',id:V.id,tab:(V.tab==='coach'||!V.tab)?'coach':V.tab};render();return true;}
   V={name:'home'};render();refreshUsage();return true;
 }
 (function(){var A=plug('App');if(!A)return;try{A.addListener('backButton',function(){if(!goBack())A.exitApp();});A.addListener('resume',function(){checkPending();refreshUsage();});}catch(e){}})();
@@ -1247,12 +1181,12 @@ document.addEventListener('click',async function(e){
   var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');
   if(b.tagName==='LABEL'||(b.tagName==='INPUT'&&b.type==='checkbox'))return;
   var p=V.id?getPack(V.id):null;
-  if(a==='home'){if(V.name==='hw')return leaveHw('home');V={name:'home'};render();refreshUsage();}
-  else if(a==='pack'){if(V.name==='hw')return leaveHw('pack');if(V.name==='teach')stopListening();if(!p){V={name:'home'};render();return;}V={name:'pack',id:p.id,tab:(V.tab==='coach'||!V.tab)?'coach':V.tab};render();}
+  if(a==='home'){V={name:'home'};render();refreshUsage();}
+  else if(a==='pack'){if(V.name==='hw')return leaveHw();if(!p){V={name:'home'};render();return;}V={name:'pack',id:p.id,tab:(V.tab==='coach'||!V.tab)?'coach':V.tab};render();}
   else if(a==='coach'){V.tab='coach';render();}
   else if(a==='settings'){V={name:'settings'};render();loadNativeVoices();}
-  else if(a==='new'){draft=draft.pages.length?draft:freshDraft();V={name:'new'};render();}
-  else if(a==='hwhome')startHw(null);
+  else if(a==='new'){draft=draft.pages.length&&!draft.addTo?draft:freshDraft();V={name:'new'};render();}
+  else if(a==='addpages')startAdd(p);
   else if(a==='cam'){syncDraftFields();$('#fcam').click();}
   else if(a==='gal'){syncDraftFields();$('#fgal').click();}
   else if(a==='rmpage'){syncDraftFields();draft.pages.splice(+b.getAttribute('data-i'),1);render();}
@@ -1272,20 +1206,11 @@ document.addEventListener('click',async function(e){
   else if(a==='editkid')editKid(kidById(b.getAttribute('data-id')));
   else if(a==='delkid'){var dk=kidById(b.getAttribute('data-id'));if(!dk)return;var dps=st.packs.filter(function(x){return x.kid===dk.id;});if(await ask('Remove '+dk.name+'?',(dps.length?'Their '+dps.length+' study pack'+(dps.length===1?'':'s')+' will be deleted too. ':'')+'This cannot be undone.','Remove',true)){dps.forEach(cancelReminders);st.packs=st.packs.filter(function(x){return x.kid!==dk.id;});st.kids=st.kids.filter(function(k){return k.id!==dk.id;});migrate();save();render();}}
   else if(a==='lang'){st.coachLang=b.getAttribute('data-l')==='es'?'es':'en';save();rerenderKeep();}
-  else if(a==='hw')startHw(p&&p.kind!=='hw'?p.id:(p?p.id:null));
-  else if(a==='hwagain')startHw(V.id&&getPack(V.id)&&getPack(V.id).kind!=='hw'?V.id:null);
-  else if(a==='hwcam'){syncHwFields();$('#hcam').click();}
-  else if(a==='hwgal'){syncHwFields();$('#hgal').click();}
-  else if(a==='hwrm'){syncHwFields();V.hw.pages.splice(+b.getAttribute('data-i'),1);render();}
-  else if(a==='hwgo')hwGo();
-  else if(a==='hwflip'){var hi=V.hw.items[+b.getAttribute('data-i')];hi.status=b.getAttribute('data-to');rerenderKeep();}
+  else if(a==='hwreview')openHwReview(p);
+  else if(a==='hwflip'){var hi=V.hw.items[+b.getAttribute('data-i')];hi.status=b.getAttribute('data-to');save();rerenderKeep();}
   else if(a==='hwdone')hwFinish();
+  else if(a==='hwdrop'){if(p&&await ask('Don\'t save these marks?','The homework marks from this scan will be removed. The flash cards and quiz from the pages stay.','Remove',true)){delete p.pendingHw;save();V={name:'pack',id:p.id,tab:'coach'};render();}}
   else if(a==='hwweak'){var wp=getPack(V.id);if(wp){V={name:'pack',id:wp.id,tab:wp.kind==='hw'?'':'weak'};render();}}
-  else if(a==='teachstart'){V={name:'teach',id:V.id,tab:'coach',teach:{}};render();}
-  else if(a==='teachtopic')startTeach(p,{concept:b.getAttribute('data-topic'),topic:b.getAttribute('data-topic')});
-  else if(a==='teachpick')startTeach(p,teachOptions(p)[+b.getAttribute('data-i')]);
-  else if(a==='teachlisten')teachListen();
-  else if(a==='teachcheck')teachCheck();
   else if(a==='drilltopic')startDrill(p,false,b.getAttribute('data-topic'));
   else if(a==='drillweak')startDrill(p,true);
   else if(a==='reveal')revealDrill();
@@ -1314,10 +1239,11 @@ document.addEventListener('click',async function(e){
 async function packMenu(p){
   if(!p)return;
   var acts=[{label:'Rename pack',val:'rename',icon:'&#9998;'}];
-  if(p.kind!=='hw'){acts.push({label:'Share this pack',val:'share',icon:'&#8679;'});if((p.guide||[]).length||(p.examples||[]).length)acts.push({label:'Print the study guide (PDF)',val:'printguide',icon:'&#128424;'});if((p.quiz||[]).length)acts.push({label:'Print a quiz (PDF)',val:'print',icon:'&#128424;'});acts.push({label:'Test date and plan',val:'plan',icon:'&#128197;'});}
+  if(p.kind!=='hw'){acts.unshift({label:'Add pages or finished homework',val:'add',icon:'&#43;'});acts.push({label:'Share this pack',val:'share',icon:'&#8679;'});if((p.guide||[]).length||(p.examples||[]).length)acts.push({label:'Print the study guide (PDF)',val:'printguide',icon:'&#128424;'});if((p.quiz||[]).length)acts.push({label:'Print a quiz (PDF)',val:'print',icon:'&#128424;'});acts.push({label:'Test date and plan',val:'plan',icon:'&#128197;'});}
   acts.push({label:'Delete this pack',val:'del',icon:'&#128465;',danger:true});
   var v=await sheet({title:p.title,actions:acts});
   if(v==='rename'){var r=await sheet({title:'Rename pack',fields:[{id:'t',label:'Name',value:p.title,max:80}],ok:'Save'});if(r&&r.t.trim()){p.title=r.t.trim().slice(0,80);save();render();if(p.reminder&&p.reminder.on)scheduleReminders(p,false);}}
+  else if(v==='add')startAdd(p);
   else if(v==='share')sharePack(p);
   else if(v==='print')printQuiz(p);
   else if(v==='printguide')printGuide(p);
@@ -1326,13 +1252,11 @@ async function packMenu(p){
 }
 document.addEventListener('change',function(e){
   var t=e.target;
-  if(t.id==='hcam'||t.id==='hgal'){var hf=Array.prototype.slice.call(t.files||[]);t.value='';addHwFiles(hf);}
-  else if(t.id==='fcam'||t.id==='fgal'){var f=Array.prototype.slice.call(t.files||[]);t.value='';addFiles(f);}
+  if(t.id==='fcam'||t.id==='fgal'){var f=Array.prototype.slice.call(t.files||[]);t.value='';addFiles(f);}
   else if(t.id==='fimp'){var file=t.files&&t.files[0];t.value='';if(!file)return;var r=new FileReader();r.onload=function(){try{var res=importData(JSON.parse(r.result));if(res.pack){toast('Pack added for '+((curKid()||{}).name||'your child')+'.');V={name:'pack',id:res.pack.id,tab:'coach'};}else{toast(res.count?'Backup imported: '+res.count+' pack'+(res.count===1?'':'s')+'.':'Nothing new in that backup.');V={name:'home'};}render();}catch(x){toast('That file is not a Kennari backup or pack.');}};r.readAsText(file);}
   else if(t.id==='vsel'){try{localStorage.setItem(VKEY,t.value);}catch(e){}speak('Hi there! I am Kennari.');}
   else if(t.id==='pdt'){var p=getPack(V.id);p.testDate=t.value;save();rerenderKeep();scheduleReminders(p,false);}
   else if(t.id==='remon'||t.id==='remtime'){var rp=getPack(V.id);rp.reminder=rp.reminder||{time:'18:30'};var on=$('#remon'),tm=$('#remtime');rp.reminder.on=!!(on&&on.checked);if(tm&&tm.value)rp.reminder.time=tm.value;save();scheduleReminders(rp,t.id==='remon'&&rp.reminder.on).then(function(){if(t.id==='remon'&&rp.reminder.on)toast('Reminder set for '+rp.reminder.time+' each day.');});}
-  else if(t.id==='hwpack'){syncHwFields();render();}
   else if(t.getAttribute&&t.getAttribute('data-act')==='planck'){var p4=getPack(V.id);p4.planDone=p4.planDone||{};p4.planDone[t.getAttribute('data-k')]=t.checked;save();}
 });
 
@@ -1349,7 +1273,7 @@ var TOUR=[
  {t:'Snap the pages',d:'Photograph the workbook or textbook pages your child is being tested on. Good light, whole page in view.',i:'cam'},
  {t:'Get a plan you can teach from',d:'Kennari writes a Parent Coach in plain language, plus flash cards, a study guide and a practice quiz. Every card shows the line it came from.',i:'book'},
  {t:'Quiz out loud',d:'You read the question, peek at the answer, then tap Got it or Missed it. Your child never needs a screen. Misses come back sooner.',i:'talk'},
- {t:'Count down to the test',d:'Add the test date for short daily sessions and a reminder. Snap finished homework and the mistakes become practice.',i:'cal'}
+ {t:'Count down to the test',d:'Add the test date for short daily sessions and a reminder. Finished homework? Scan it with the pages and Kennari marks it. Add more pages to a pack any time.',i:'cal'}
 ];
 var tourI=0;
 function svg(k){return '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#4f46e5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';}

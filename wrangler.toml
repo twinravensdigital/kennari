@@ -4,11 +4,10 @@ compatibility_date = "2025-01-01"
 
 [vars]
 MODEL = "gemini-3.5-flash-lite"
-# TESTING LIMITS - set back to 5 / 20 / 15 / 60 before launch
+# TESTING LIMITS - set back to 5 / 20 before launch
+# FREE_PACKS_PER_MONTH counts scans: each new pack, and each time pages are added to a pack (homework checks are included)
 FREE_PACKS_PER_MONTH = "100"
 MORE_PER_MONTH = "200"
-GRADE_PER_MONTH = "100"
-TEACH_PER_MONTH = "300"
 GLOBAL_DAILY_CAP = "400"
 # Per network address limits, so one person cannot use up the daily cap with made-up install IDs
 IP_PER_MINUTE = "6"

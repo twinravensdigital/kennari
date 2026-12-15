@@ -12,11 +12,11 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 - **Every card shows its source.** Each card quotes the line from the photographed page it came from. Cards the AI was unsure about are marked CHECK THIS. Parents can edit or delete any card.
 - **Test plan.** Pick the test date and get short daily sessions that lead up to it, with checkboxes.
 - **Weak spots.** Misses collect in one place, and "More practice like these" writes new questions on the same ideas.
-- **Homework check.** Photograph finished homework (with or without a study pack). Kennari marks it, the parent can correct any mark, and the misses become practice.
-- **Teach-back, test readiness and a plan that follows it.** The test plan aims each day at the weakest topic, with an optional daily reminder.
+- **Homework check built into scanning.** Include photos of finished homework with the pages. Kennari marks the child's answers, the parent can correct any mark, and the misses become practice. No separate step.
+- **Test readiness and a plan that follows it.** The test plan aims each day at the weakest topic, with an optional daily reminder.
 - **Parent Coach in Spanish.** Explanations for the parent in Spanish, while the cards and quiz stay in the language the child is tested in.
 - **Share and print.** Share a pack's material with the other parent (not the child's scores). Print the study guide (with worked examples, your highlights and notes) or a quiz with work space and a step-by-step answer key, as PDFs.
-- **Up to 12 pages per pack.**
+- **Add pages any time.** Up to 12 pages per scan. New pages (or finished homework) can be added to a pack later, and the child's progress stays.
 - **No accounts, no child data collected.** Packs live on the phone. Export and import a backup file.
 
 ## Files
@@ -40,7 +40,7 @@ Parents photograph workbook or textbook pages. Kennari builds a study pack: a Pa
 
 If a scan fails with `generation_failed`, check that billing is on for the Google project that owns the key and that `MODEL` in `wrangler.toml` is valid.
 
-Free limits are set in `wrangler.toml`: 5 packs and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. On top of that, each network address gets 6 AI calls a minute and 60 a day (`IP_PER_MINUTE`, `IP_PER_DAY`), so one person cannot use up the daily cap by making up install IDs. Addresses are never stored, only a daily-changing one-way hash, and old counts are deleted automatically.
+Free limits are set in `wrangler.toml`: 5 scans (a new pack, or pages added to a pack, homework checks included) and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. On top of that, each network address gets 6 AI calls a minute and 60 a day (`IP_PER_MINUTE`, `IP_PER_DAY`), so one person cannot use up the daily cap by making up install IDs. Addresses are never stored, only a daily-changing one-way hash, and old counts are deleted automatically.
 
 `ALLOWED_ORIGINS` is set to `https://localhost`, which is the Android app. Browser pages on any other website are refused. If you test the app in a desktop browser, add that address too (for example `http://localhost:8080`), or leave the variable empty while testing.
 
@@ -64,7 +64,6 @@ Native plugins the app uses:
 | `@capacitor/app` | The phone's back button goes back a screen instead of closing the app |
 | `@capacitor/filesystem` + `@capacitor/share` | Export backup, share a pack, print a quiz (the WebView cannot download files) |
 | `@capacitor-community/text-to-speech` | Read aloud (the WebView has no built-in voices) |
-| `@capacitor-community/speech-recognition` | "Listen to my child" in teach-back (asks for the microphone the first time) |
 | `@capacitor/local-notifications` | Daily test-plan reminders (asks for notification permission the first time) |
 | `@capacitor/splash-screen` | Hides the launch screen as soon as the app draws |
 | `jspdf` | Builds the printable quiz PDF on the phone |
@@ -78,7 +77,6 @@ First launch shows a short tour for parents, with a sample pack they can open wi
 ### Test on a real phone before release
 
 - Read aloud on a flash card, and Settings > Test the voice
-- Teach-back > Listen to my child (allow the microphone)
 - Settings > Export backup, and pack menu > Share this pack / Print a quiz (the share sheet should open)
 - Test plan > turn on the daily reminder, set it a few minutes ahead, and check the notification opens the pack
 - The back button from a pack, a quiz, the plan and homework results
@@ -87,7 +85,7 @@ First launch shows a short tour for parents, with a sample pack they can open wi
 
 - Privacy policy URL: publish `privacy-policy.md` on twinravensdigital.com (edit the contact line).
 - Target audience: choose **18 and over / parents**. Do not select children. If a child ever uses the app on the parent's phone, that is fine, but the app must not be directed at children, or the Families policy applies.
-- Data safety form: photos (pages and finished homework) are sent to the server to build the pack or check the homework and are not stored; teach-back text is sent for feedback and not stored; an anonymous install ID is used for usage limits; network addresses are only used as a daily one-way hash for abuse limits; no account, no location, no ads. Data is encrypted in transit. Speech-to-text uses the phone's own speech service; the app does not record audio. Notifications are scheduled on the phone.
+- Data safety form: photos (pages, including any finished homework) are sent to the server to build the pack and check the homework, and are not stored; an anonymous install ID is used for usage limits; network addresses are only used as a daily one-way hash for abuse limits; no account, no location, no ads, no microphone. Data is encrypted in transit. Notifications are scheduled on the phone.
 - Make sure billing is turned on for the Google Cloud project that owns the Gemini key. The privacy policy says Google does not train on the content, which is only true for the paid tier.
 - Families risk: stickers, confetti and report cards appeal to kids, and Google can treat an app as "mixed audience" because of that. Keep the store listing, screenshots and description clearly aimed at parents.
 - Account deletion: not required, because there are no accounts. The in-app "Delete all packs" covers local data.
@@ -97,4 +95,4 @@ First launch shows a short tour for parents, with a sample pack they can open wi
 
 ## Ideas for after v1
 
-Subscription for more packs with Google Play Billing; spelling lists with audio; combine packs for a unit test; step-by-step help for one problem; Google Play Integrity check; full Spanish app screens (today only the Parent Coach content is in Spanish).
+Subscription for more scans with Google Play Billing; teach-back (the child explains an idea out loud and gets feedback; removed from v1, the earlier code is in the git history); spelling lists with audio; combine packs for a unit test; step-by-step help for one problem; Google Play Integrity check; full Spanish app screens (today only the Parent Coach content is in Spanish).

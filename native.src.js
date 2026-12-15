@@ -7,9 +7,8 @@ import { Share } from '@capacitor/share';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
-import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 
 if (Capacitor.isNativePlatform()) {
   const root = window.Capacitor || Capacitor;
-  root.Plugins = Object.assign(root.Plugins || {}, { App, Filesystem, Share, SplashScreen, LocalNotifications, TextToSpeech, SpeechRecognition });
+  root.Plugins = Object.assign(root.Plugins || {}, { App, Filesystem, Share, SplashScreen, LocalNotifications, TextToSpeech });
 }
