@@ -1,5 +1,7 @@
-// The GitHub workflows run this after `npx cap add android` and `npx cap sync android`. Makes the launch screen white and forces light mode,
-// which removes the dark/black flash when the app opens, and sets up the reminder icon and permissions. Safe to run again.
+// The GitHub workflows run this after `npx cap add android`, `npx cap sync android` and the icon step. Makes the launch screen white and
+// forces light mode (no dark/black flash when the app opens), matches the status and navigation bars to the app with dark icons,
+// sets up the reminder icon and permissions, the "New study pack" shortcut, the themed (monochrome) icon and Android's
+// predictive back gesture. Safe to run again.
 const fs = require('fs');
 const path = require('path');
 const root = __dirname;
@@ -12,6 +14,7 @@ write(path.join(res, 'values', 'colors_kennari.xml'),
 `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="kennariWhite">#ECEEF2</color>
+    <color name="kennariBrand">#4F5BD5</color>
 </resources>
 `);
 
@@ -38,6 +41,9 @@ const styles = (extra) => `<?xml version="1.0" encoding="utf-8"?>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">@color/kennariWhite</item>
         <item name="android:background">@color/kennariWhite</item>
+        <item name="android:statusBarColor">@color/kennariWhite</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/kennariWhite</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
@@ -63,6 +69,73 @@ write(path.join(res, 'values-v31', 'styles.xml'),
     </style>
 </resources>
 `);
+
+// Android 8.1+ can also show dark navigation-bar buttons on the light bar. (Separate file because older Android does not know the setting.)
+write(path.join(res, 'values-v27', 'styles.xml'),
+`<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowBackground">@color/kennariWhite</item>
+        <item name="android:background">@color/kennariWhite</item>
+        <item name="android:statusBarColor">@color/kennariWhite</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/kennariWhite</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
+`);
+
+// Long-press the app icon: "New study pack". It opens kennari://new, which the app turns into the new-pack screen.
+write(path.join(res, 'values', 'strings_kennari.xml'),
+`<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kennari_shortcut_new_short">New pack</string>
+    <string name="kennari_shortcut_new_long">New study pack</string>
+</resources>
+`);
+write(path.join(res, 'drawable', 'kennari_shortcut_new.xml'),
+`<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#4F5BD5" android:pathData="M24,2A22,22 0,1 1,23.99 2Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.2" android:strokeLineCap="round"
+        android:pathData="M24,15V33M15,24H33" />
+</vector>
+`);
+write(path.join(res, 'xml', 'shortcuts.xml'),
+`<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_pack" android:enabled="true" android:icon="@drawable/kennari_shortcut_new"
+        android:shortcutShortLabel="@string/kennari_shortcut_new_short" android:shortcutLongLabel="@string/kennari_shortcut_new_long">
+        <intent android:action="android.intent.action.VIEW" android:data="kennari://new"
+            android:targetPackage="com.twinravensdigital.kennari" android:targetClass="com.twinravensdigital.kennari.MainActivity" />
+    </shortcut>
+</shortcuts>
+`);
+
+// Themed icon (Android 13+): a one-color open book the phone tints to match the wallpaper.
+write(path.join(res, 'drawable', 'kennari_monochrome.xml'),
+`<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.55" android:pathData="M32,40L52,44L52,76L32,72Z M76,40L56,44L56,76L76,72Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M52.6,42C47,37.5 41,35.5 35,35.5L35,68.5C41,68.5 47,70.5 52.6,74.5Z M55.4,42C61,37.5 67,35.5 73,35.5L73,68.5C67,68.5 61,70.5 55.4,74.5Z" />
+</vector>
+`);
+const anyDpi = path.join(res, 'mipmap-anydpi-v26');
+for (const f of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+  const fp = path.join(anyDpi, f);
+  if (!fs.existsSync(fp)) { console.log('no ' + f + ' yet (run the icon step first); themed icon skipped'); continue; }
+  let x = fs.readFileSync(fp, 'utf8');
+  if (!x.includes('<monochrome')) {
+    x = x.replace('</adaptive-icon>', '    <monochrome android:drawable="@drawable/kennari_monochrome" />\n</adaptive-icon>');
+    fs.writeFileSync(fp, x);
+    console.log('added themed icon to ' + f);
+  }
+}
 
 // Small white status-bar icon for test-plan reminders (Android shows full-color icons as a white blob)
 write(path.join(res, 'drawable', 'ic_stat_kennari.xml'),
@@ -90,6 +163,20 @@ if (fs.existsSync(mf)) {
   if (!m.includes('SCHEDULE_EXACT_ALARM')) {
     m = m.replace('<application', '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n    <application');
     console.log('removed exact-alarm permission');
+  }
+  // Android 13+ predictive back: on the home screen the system shows its "back to home" preview (the app turns its own
+  // back handling off there); everywhere else the app's own slide-back runs.
+  if (!m.includes('enableOnBackInvokedCallback')) {
+    m = m.replace('<application', '<application\n        android:enableOnBackInvokedCallback="true"');
+    console.log('turned on predictive back');
+  }
+  // The shortcut list goes on the main activity.
+  if (!m.includes('android.app.shortcuts')) {
+    const at = m.search(/<activity[^>]*MainActivity/);
+    if (at < 0) throw new Error('MainActivity not found in AndroidManifest.xml');
+    const end = m.indexOf('>', at);
+    m = m.slice(0, end + 1) + '\n            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />' + m.slice(end + 1);
+    console.log('added the New study pack shortcut');
   }
   fs.writeFileSync(mf, m);
 }

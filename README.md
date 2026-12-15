@@ -66,6 +66,7 @@ Native plugins the app uses:
 | `@capacitor-community/text-to-speech` | Read aloud (the WebView has no built-in voices) |
 | `@capacitor/local-notifications` | Daily test-plan reminders (asks for notification permission the first time) |
 | `@capacitor/splash-screen` | Hides the launch screen as soon as the app draws |
+| `@capacitor/haptics` | Small vibrations on answers, card flips, tabs and rewards |
 | `jspdf` | Builds the printable quiz PDF on the phone |
 
 Adding a plugin later means adding it to `package.json`, `package-lock.json` and `native.src.js`.
@@ -74,12 +75,24 @@ The app is light mode only on purpose. The splash screen is large (logo, name an
 
 First launch shows a short tour for parents, with a sample pack they can open without using a free scan. It can be replayed from Settings. A "My child" profile is created automatically; tapping it adds a name and grade.
 
+### Look and feel
+
+- Screens slide in and out like a native app (the View Transitions feature of the phone's Chrome WebView), with a simple slide-in fallback on older phones.
+- Pack sections (Coach, Cards, Guide, Quiz) are a bottom tab bar; the header shrinks as you scroll.
+- Subject and grade are tappable chips, and the test date uses Kennari's own date picker. Sheets can be pulled down to close.
+- The font is Nunito, bundled in the app as `nunito.woff2` (SIL Open Font License, see `nunito-OFL.txt`), so nothing loads from the internet.
+- `patch-native.js` also matches the status and navigation bars to the app (with dark icons), adds a "New study pack" shortcut on a long press of the app icon, adds the themed (monochrome) icon for Android 13+, and turns on Android's predictive back gesture. Run it after the icon step so the themed icon can be added.
+
 ### Test on a real phone before release
 
 - Read aloud on a flash card, and Settings > Test the voice
 - Settings > Export backup, and pack menu > Share this pack / Print a quiz (the share sheet should open)
 - Test plan > turn on the daily reminder, set it a few minutes ahead, and check the notification opens the pack
-- The back button from a pack, a quiz, the plan and homework results
+- The back button from a pack, a quiz, the plan and homework results, and the swipe-back gesture (on the home screen it should show the system's back-to-home preview)
+- Vibrations on Got it / Missed it and quiz answers
+- Long-press the app icon > New study pack
+- With themed icons turned on (Wallpaper & style), the Kennari icon turns one color
+- The status bar icons are dark and readable on every screen
 
 ## 3. Play Console checklist
 

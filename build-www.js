@@ -6,12 +6,12 @@ const root = __dirname;
 const out = path.join(root, 'www');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-for (const f of ['index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
+for (const f of ['index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'nunito.woff2']) {
   fs.copyFileSync(path.join(root, f), path.join(out, f));
 }
 // PDF maker for "Print a quiz" (the app loads it only when a parent prints)
 fs.copyFileSync(path.join(root, 'node_modules/jspdf/dist/jspdf.umd.min.js'), path.join(out, 'jspdf.umd.min.js'));
-// Native plugins (read aloud, share, reminders, back button), bundled into one file
+// Native plugins (read aloud, share, reminders, back button, haptics), bundled into one file
 esbuild.buildSync({ entryPoints: [path.join(root, 'native.src.js')], bundle: true, minify: true, format: 'iife', target: 'es2019', outfile: path.join(out, 'native.js') });
 // The store app loads native.js first so the plugins exist before the app starts.
 const idx = path.join(out, 'index.html');
