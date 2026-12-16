@@ -60,7 +60,7 @@ const styles = (extra) => `<?xml version="1.0" encoding="utf-8"?>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">@color/kennariWhite</item>
         <item name="windowSplashScreenBackground">@color/kennariWhite</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/kennari_blank</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>${extra || ''}
     </style>
 </resources>
@@ -73,8 +73,8 @@ write(path.join(res, 'values-v31', 'styles.xml'),
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowSplashScreenBackground">@color/kennariWhite</item>
         <item name="windowSplashScreenBackground">@color/kennariWhite</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/kennari_blank</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/kennari_blank</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
