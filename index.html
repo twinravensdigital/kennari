@@ -198,7 +198,7 @@ textarea#tbtext{min-height:120px;resize:vertical;font-size:16px;line-height:1.4}
 .chp{border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600}.chp.ok{background:#d4f2ec;color:#0b7566}.chp.add{background:#fdeccb;color:#8a5a00}
 .kids{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .kid{display:flex;align-items:center;gap:8px;border:2px solid var(--kc,var(--line));background:var(--card);border-radius:99px;padding:5px 14px 5px 5px;font-weight:700;font-size:15px;cursor:pointer;color:var(--ink)}
-.kid i{width:30px;height:30px;border-radius:50%;background:var(--kc,#999);color:#fff;font:800 15px/30px -apple-system,"Segoe UI",sans-serif;text-align:center;font-style:normal}
+.kid i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--kc,#999);color:#fff;font:800 15px/30px -apple-system,"Segoe UI",sans-serif;text-align:center;font-style:normal}
 .kid.on{background:color-mix(in srgb,var(--kc) 16%,#fff);box-shadow:0 3px 0 color-mix(in srgb,var(--kc) 55%,transparent)}
 .kid.add{--kc:#9aa0ad;border-style:dashed;font-weight:600;color:var(--mute)}
 .krow{display:flex;align-items:center;gap:8px;margin:8px 0}.krow>.kid{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.krow .ib{min-height:36px;padding:4px 8px;font-size:14px}
@@ -734,7 +734,7 @@ function vHome(){
   if(st.nameHint)h+='<div class="hint">Tap <b>'+esc((curKid()||{}).name)+'</b> to add your child\'s name and grade. Add a pill for each child.</div>';
   var mine=st.packs.filter(function(p){return p.kid===st.activeKid;});
   h+='<div class="homeact"><button class="btn withic" data-act="new">'+ic('plus')+'New study pack</button></div>';
-  if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' free scan'+(usageLeft===1?'':'s')+' left this month</div>';
+  if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' scan'+(usageLeft===1?'':'s')+' left this month</div>';
   if(!mine.length){
     h+='<div class="hero"><img src="icon-512.png" alt=""><b>Be the best parent-teacher you can be</b><span>Photograph the page. Teach with confidence.</span></div><div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li><li>Include finished homework in your photos and Kennari marks your child\'s answers. Misses become practice.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
   }
@@ -767,7 +767,7 @@ function vNew(){
   var np=draft.pages.length;
   if(np)h+='<div class="capbar"><div class="in"><button class="btn sec cb1" data-act="cam">'+ic('camera')+(np>=12?'Full':'Next page')+'</button><button class="btn sec cb2" data-act="gal" aria-label="From gallery">'+ic('image')+'</button><button class="btn cb3" data-act="build">'+(ap?'Add':'Build')+' ('+np+')</button></div></div>';
   else h+='<button class="btn" data-act="build" disabled>'+(ap?'Add to the pack':'Build study pack')+'</button>';
-  h+='<p class="small mute center">'+(ap?'Uses one free scan. ':'')+'Photos are sent only to make the pack and are not saved.'+(st.coachLang==='es'?' Parent Coach will be in Spanish.':'')+'</p>';
+  h+='<p class="small mute center">'+(ap?'Counts as one scan. ':'')+'Photos are sent only to make the pack and are not saved.'+(st.coachLang==='es'?' Parent Coach will be in Spanish.':'')+'</p>';
   return h;
 }
 var FLIP='<div class="flipbook" aria-hidden="true"><div class="fb-in"><i class="fb-l"></i><i class="fb-r"></i><i class="fb-p"></i><i class="fb-p" style="--d:.8s"></i><i class="fb-p" style="--d:1.6s"></i></div></div>';
@@ -906,9 +906,8 @@ function tCoach(p){
   if((p.taught||[]).length){x='';p.taught.forEach(function(t){x+='<div class="vs">'+(t.topic?'<div class="t">'+esc(t.topic)+'</div>':'')+'<div class="then"><span class="lab">The way you probably learned it</span>'+esc(t.oldWay)+'</div><div class="now"><span class="lab">The way it is taught now</span>'+esc(t.newWay)+'</div>'+(t.tip?'<div class="tip">Bridge: '+esc(t.tip)+'</div>':'')+'</div>';});h+=fold('taught','How it is taught now',p.taught.length,x);}
   else if(b.howSchoolsTeachIt)h+=fold('taught','How it may be taught now',0,'<p style="margin:0">'+esc(b.howSchoolsTeachIt)+'</p>');
   if((b.commonMistakes||[]).length)h+=fold('mist','Mistakes kids often make',b.commonMistakes.length,'<ul style="margin:0">'+b.commonMistakes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>');
-  h+='<button class="btn" data-act="drill">Quiz your child out loud</button><button class="btn sec" data-act="addpages" style="margin-top:12px">'+ic('plus')+'Add pages or finished homework</button>';
+  h+='<button class="btn sec" data-act="addpages">'+ic('plus')+'Add pages or finished homework</button>';
   h+='<button class="linkbtn" data-act="report" data-k="pack" style="margin-top:8px">'+ic('flag')+'Report a problem with this pack</button>';
-  h+='<div class="row" style="margin-top:12px">'+((p.guide||[]).length||(p.examples||[]).length?'<button class="btn sec" data-act="printguide">'+ic('print')+'Study guide</button>':'')+((p.quiz||[]).length?'<button class="btn sec" data-act="printquiz">'+ic('print')+'Quiz</button>':'')+'</div>';
   return h;
 }
 // Shown when the last scan had the child's finished homework on it and the marks have not been saved yet.
@@ -1735,7 +1734,7 @@ function makeSample(){
   q[3].steps=['The bottoms are both 5.','Add the tops: 2 + 1 = 3.','Keep the bottom: 3/5.'];
   var cs={2:['Bottoms are 2 and 4. 2 goes into 4.','Change 1/2 into 2/4 (times top and bottom by 2).','Add the tops: 2/4 + 1/4 = 3/4.'],3:['Bottoms are 3 and 6. 3 goes into 6.','Change 2/3 into 4/6 (times top and bottom by 2).','Add the tops: 4/6 + 1/6 = 5/6.'],4:['Find a bottom both go into: 12.','3/4 = 9/12 and 2/3 = 8/12.','9 is more than 8, so 3/4 is bigger.'],5:['Find a number that goes into 4 and 8: 4.','4 ÷ 4 = 1 and 8 ÷ 4 = 2.','So 4/8 = 1/2.']};
   return {id:'sample',sample:true,created:Date.now(),title:'Sample: Adding fractions',subject:'Math',grade:'4',testDate:'',
-   notes:'This is a sample so you can look around. It did not come from your photos and did not use a free pack.',
+   notes:'This is a sample so you can look around. It did not come from your photos and did not use a scan.',
    brief:{whatToKnow:['Adding fractions that have the same bottom number, then different bottom numbers.','What the numerator and denominator mean.','Simplifying a fraction to its smallest form.'],
     explainItSimply:[{concept:'Common denominator',say:'Before you add fractions, make the bottom numbers match. Then you just add the tops.',example:'1/2 + 1/4: change 1/2 into 2/4, then 2/4 + 1/4 = 3/4'},
      {concept:'Numerator and denominator',say:'The bottom number says how many equal parts the whole is cut into. The top number says how many of those parts you have.',example:'3/4 means 3 of 4 equal parts'}],
