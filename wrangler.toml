@@ -6,7 +6,7 @@ compatibility_date = "2025-01-01"
 MODEL = "gemini-3.5-flash-lite"
 # Subscriptions. "0" while testing; set to "1" right before the store launch (see README, "Before launch").
 # With "1", scanning needs a Kennari subscription or the phone's free trial. Also set the secret: wrangler secret put REVENUECAT_SECRET
-REQUIRE_SUB = "0"
+REQUIRE_SUB = "1"
 # Free trial on each phone (no card): 3 days from the first scan, 3 scans and 5 practice sets in total
 TRIAL_DAYS = "3"
 TRIAL_SCANS = "3"
