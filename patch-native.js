@@ -26,6 +26,16 @@ write(path.join(res, 'drawable', 'kennari_blank.xml'),
 </shape>
 `);
 
+// No logo on the native splash, only the plain background. The in-app splash (index.html) is the one that shows the logo,
+// so the logo appears once instead of flashing twice. Android 12+ already gets a blank icon from the styles below; this covers the
+// older fallback splash, which shows the "splash" image that the icon step makes from the logo.
+const SPLASH_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN48+4TAAWWAs10xvoBAAAAAElFTkSuQmCC', 'base64'); // 1x1, #ECEEF2
+for (const d of fs.readdirSync(res)) {
+  if (!d.startsWith('drawable')) continue;
+  const f = path.join(res, d, 'splash.png');
+  if (fs.existsSync(f)) { fs.writeFileSync(f, SPLASH_PNG); console.log('blanked ' + f); }
+}
+
 const styles = (extra) => `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">

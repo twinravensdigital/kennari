@@ -12,7 +12,8 @@
       "launchAutoHide": true,
       "launchFadeOutDuration": 120,
       "backgroundColor": "#eceef2",
-      "showSpinner": false
+      "showSpinner": false,
+      "androidSplashResourceName": "kennari_blank"
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_kennari",
