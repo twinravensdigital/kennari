@@ -49,6 +49,7 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 .choice.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .task{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.task input{width:22px;height:22px;margin-top:2px;flex:none}
+html:not(.app-native) #splash{display:none}
 #splash{position:fixed;inset:0;z-index:100;background:#eceef2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .35s ease}
 #splash.out{opacity:0;pointer-events:none}
 #splash img{width:min(58vw,260px);height:auto;aspect-ratio:1}
@@ -386,6 +387,30 @@ body.fsopen{overflow:hidden}
 .exnav button{border:1px solid var(--line);background:#fff;border-radius:99px;width:38px;height:34px;display:flex;align-items:center;justify-content:center}
 .exnav button[disabled]{opacity:.35}
 .qlen{margin:12px 0 4px}
+/* free trial line and subscribe screen */
+.trial{display:flex;align-items:center;gap:10px;width:100%;margin:-4px 0 14px;padding:9px 10px 9px 14px;border:0;border-radius:99px;background:linear-gradient(90deg,var(--brand),#7c4dde);color:#fff;font:inherit;font-size:14px;font-weight:700;text-align:left;box-shadow:0 4px 12px rgba(79,91,213,.25)}
+.trial .t{flex:1;min-width:0;line-height:1.3}.trial .go{flex:none;background:#fff;color:var(--brand);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:800}
+.trial.over{background:linear-gradient(90deg,#2b2f6b,var(--brand))}
+#paywall{position:fixed;inset:0;z-index:95;background:var(--bg) var(--tex);overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));animation:shfade .2s ease}
+#paywall .in{max-width:440px;margin:0 auto;display:flex;flex-direction:column}
+#paywall .pwx{align-self:flex-end;border:0;background:transparent;font-size:30px;line-height:1;color:var(--mute);padding:4px 8px}
+#paywall .pwimg{width:84px;height:84px;margin:0 auto 6px;border-radius:22px}
+#paywall h2{text-align:center;font-size:25px;margin:4px 0 6px;font-weight:800;letter-spacing:-.01em}
+#paywall .pwsub{text-align:center;color:var(--mute);margin:0 0 14px}
+#paywall ul{list-style:none;padding:0;margin:0 0 16px}
+#paywall li{position:relative;padding:6px 0 6px 30px}
+#paywall li::before{content:"\2713";position:absolute;left:4px;top:5px;color:var(--teal);font-weight:900}
+#paywall .plan{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:13px 15px;margin:0 0 10px;font:inherit;color:var(--ink)}
+#paywall .plan.on{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+#paywall .plan b{display:block;font-size:17px}#paywall .plan span{font-size:13px;color:var(--mute)}
+#paywall .plan i{float:right;font-style:normal;font-size:11px;font-weight:800;background:#fff2a6;color:#5a4a00;border-radius:99px;padding:3px 8px}
+#paywall .pwerr{color:var(--bad);text-align:center;font-size:14px;min-height:18px;margin:4px 0}
+#paywall .pwload{text-align:center;color:var(--mute);padding:18px 0}
+#paywall .pwlinks{text-align:center;margin:10px 0 4px}
+#paywall .pwlinks button{border:0;background:transparent;color:var(--brand);font:inherit;font-size:14px;font-weight:700;padding:8px}
+#paywall .pwfine{font-size:12px;color:var(--mute);text-align:center;line-height:1.45;margin:6px 0 0}
+#paywall .pwfine a{color:var(--mute)}
+#paywall .pwnot{display:block;margin:6px auto 0;border:0;background:transparent;color:var(--mute);font:inherit;font-size:14px;padding:10px}
 /* photo bar: stays at the bottom once the first page is in, so the next photo is one tap away */
 .capbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:rgba(236,238,242,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #d8dbe3;padding:8px 12px calc(8px + env(safe-area-inset-bottom));animation:shfade .2s ease}
 .capbar .in{display:flex;gap:8px;width:100%;max-width:640px}
@@ -604,7 +629,7 @@ function buzz(k){var H=plug('Haptics');if(!H)return;try{var r=k==='success'?H.no
 
 /* ---------- Android back: let the system handle back (with its preview animation) on the home screen ---------- */
 var BKON=null;
-function syncBack(){var A=plug('App');if(!A||!A.toggleBackButtonHandler)return;var need=!!(SH||tourOpen||V.name!=='home');if(need===BKON)return;BKON=need;try{A.toggleBackButtonHandler({enabled:need}).catch(function(){BKON=null;});}catch(e){BKON=null;}}
+function syncBack(){var A=plug('App');if(!A||!A.toggleBackButtonHandler)return;var need=!!(SH||PW||tourOpen||V.name!=='home');if(need===BKON)return;BKON=need;try{A.toggleBackButtonHandler({enabled:need}).catch(function(){BKON=null;});}catch(e){BKON=null;}}
 
 /* ---------- views ---------- */
 var LASTKEY='',LASTDEPTH=0,LASTTAB=0,SHR=false;
@@ -734,7 +759,7 @@ function vHome(){
   if(st.nameHint)h+='<div class="hint">Tap <b>'+esc((curKid()||{}).name)+'</b> to add your child\'s name and grade. Add a pill for each child.</div>';
   var mine=st.packs.filter(function(p){return p.kid===st.activeKid;});
   h+='<div class="homeact"><button class="btn withic" data-act="new">'+ic('plus')+'New study pack</button></div>';
-  if(usageLeft!=null)h+='<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' scan'+(usageLeft===1?'':'s')+' left this month</div>';
+  h+=subLine();
   if(!mine.length){
     h+='<div class="hero"><img src="icon-512.png" alt=""><b>Be the best parent-teacher you can be</b><span>Photograph the page. Teach with confidence.</span></div><div class="card"><h2>How it works</h2><ul><li>Photograph pages from the workbook or textbook.</li><li>Get a plain-language <b>Parent Coach</b> so you can explain it, plus flash cards, a study guide and a quiz.</li><li>Quiz your child out loud and track what they miss.</li><li>Include finished homework in your photos and Kennari marks your child\'s answers. Misses become practice.</li></ul><p class="small mute">Your child\'s packs stay on this phone. No accounts.</p><button class="btn sec" data-act="sample">See a sample pack first</button></div>';
   }
@@ -1180,11 +1205,23 @@ function voiceCard(){
 }
 try{if(window.speechSynthesis)speechSynthesis.onvoiceschanged=function(){if(V.name==='settings'&&!(document.activeElement&&document.activeElement.matches('select')))rerenderKeep();};}catch(e){}
 
+// Settings: what the parent has, and the ways to change it.
+function subCard(){
+  var t;
+  if(SUB.subscribed||SUB.plan==='sub')t='<b>Subscribed.</b> '+(usageLeft!=null?usageLeft+' of '+(SUB.cap||40)+' scans left this month.':'Up to 40 scans a month.');
+  else if(SUB.plan==='trial')t='<b>Free trial:</b> '+daysLeftText()+', '+(SUB.left||0)+' scan'+(SUB.left===1?'':'s')+' left. No card needed.';
+  else if(SUB.plan==='none')t=SUB.reason==='trial_ended'?'<b>Your free trial has ended.</b> Every pack you made stays open, free.':'A subscription is needed to scan pages.';
+  else t='$3.99 a month or $29.99 a year after the 7-day free trial.';
+  var on=SUB.subscribed||SUB.plan==='sub';
+  return '<div class="card"><h2>Subscription</h2><p style="margin-top:0">'+t+'</p>'+(on?'<button class="btn sec" data-act="managesub">Manage in Google Play</button>':'<button class="btn" data-act="subscribe">See plans</button>')
+    +'<button class="linkbtn" data-act="restoresub" style="margin-top:6px">Restore purchases</button><div class="small mute" style="margin-top:8px">Support ID: '+esc(installId().slice(0,13))+'</div></div>';
+}
 function vSettings(){
   var h=head('Settings','home');
   h+='<div class="card"><h2>Children</h2><p class="small mute" style="margin-top:0">Each child has their own grade, study packs and sticker book.</p>';
   kids().forEach(function(k){var n=st.packs.filter(function(p){return p.kid===k.id;}).length;h+='<div class="krow"><span class="kid on" style="--kc:'+k.color+';cursor:default"><i>'+esc((k.name||'?').charAt(0).toUpperCase())+'</i>'+esc(k.name)+(k.grade?' <small class="mute">&middot; Grade '+esc(k.grade)+'</small>':'')+(n?' <small class="mute">&middot; '+n+' pack'+(n===1?'':'s')+'</small>':'')+'</span><button class="ib" data-act="editkid" data-id="'+esc(k.id)+'">Edit</button>'+(kids().length>1?'<button class="ib" data-act="delkid" data-id="'+esc(k.id)+'">Remove</button>':'')+'</div>';});
   h+='<button class="btn sec" data-act="addkid" style="margin-top:10px">+ Add child</button></div>';
+  h+=subCard();
   h+='<div class="card"><h2>Parent Coach language</h2><p class="small mute" style="margin-top:0">The explanations written for you. Flash cards, the study guide and quiz questions stay in the language of the pages, because that is what your child is tested in. Applies to new packs and checks.</p><div class="seg" role="group" aria-label="Parent Coach language"><button class="'+(st.coachLang!=='es'?'on':'')+'" data-act="lang" data-l="en" aria-pressed="'+(st.coachLang!=='es')+'">English</button><button class="'+(st.coachLang==='es'?'on':'')+'" data-act="lang" data-l="es" aria-pressed="'+(st.coachLang==='es')+'">Español</button></div></div>';
   h+=voiceCard();
   h+='<div class="card"><h2>Your data</h2><p class="small mute" style="margin-top:0">Everything is stored on this phone only. Export a backup before changing phones.</p><div class="row"><button class="btn sec" data-act="export">Export backup</button><button class="btn sec" data-act="import">Import</button></div><p class="small mute" style="margin-bottom:0">Import also opens a single pack someone shared with you.</p></div>';
@@ -1243,17 +1280,118 @@ async function nativePhoto(src){
 (function(){var A=plug('App');if(!A)return;try{A.addListener('appRestoredResult',function(d){if(!d||d.pluginId!=='Camera'||!d.success||!d.data)return;var u=d.data.dataUrl||d.data.webPath;if(!u)return;whenReady(function(){addFromUrls([u]).then(function(){draft.camAt=0;putDraftNow();V=draft.addTo&&getPack(draft.addTo)?{name:'new',id:draft.addTo}:{name:'new'};render();});});});}catch(e){}})();
 function syncDraftFields(){var a=$('#dsub'),b=$('#dgr'),c=$('#ddt'),d=$('#dnt');if(a)draft.subject=a.value;if(b)draft.grade=b.value;if(c)draft.date=c.value;if(d)draft.note=d.value;saveDraft();}
 
+/* ---------- subscription and free trial ----------
+ * No sign-in. The free trial follows a one-way hash of the phone's id (the same after a reinstall). Subscriptions are bought
+ * through Google Play with RevenueCat (its anonymous id). Both ids go to the worker on every request, and the worker decides.
+ * There is no paywall on first open: it only appears when a scan needs a subscription, or when the parent taps Subscribe. */
+var RC_KEY=String(window.KENNARI_RC_KEY||''),RC_ON=isNative&&/^goog_/.test(RC_KEY),ENT='kennari_pro',RC_OK=false;
+var SUB={rcId:'',dev:'',subscribed:false,plan:'',left:null,cap:null,endsAt:0,now:0,at:0,reason:''};
+var TERMS_URL='https://twinravensdigital.com/kennari-privacy.html#terms',PRIVACY_URL='https://twinravensdigital.com/kennari-privacy.html';
+var PLAY_SUBS='https://play.google.com/store/account/subscriptions?package=com.twinravensdigital.kennari';
+function timeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'));},ms);})]);}
+function entOn(info){return !!(info&&info.entitlements&&info.entitlements.active&&info.entitlements.active[ENT]);}
+async function rcConfigure(){var P=plug('Purchases');if(RC_OK)return true;if(!RC_ON||!P)return false;await timeout(P.configure({apiKey:RC_KEY}),8000);RC_OK=true;return true;}
+async function makeDevId(){
+  var D=plug('Device');if(!D||!(window.crypto&&crypto.subtle&&window.TextEncoder))return '';
+  try{var r=await timeout(D.getId(),3000);if(!r||!r.identifier)return '';var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('kennari-trial:'+r.identifier));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}catch(e){return '';}
+}
+function setSubscribed(info){var on=entOn(info);if(on&&!SUB.subscribed){SUB.subscribed=true;SUB.plan='sub';closePaywall();if(V.name==='home'||V.name==='settings')rerenderKeep();}else if(!on)SUB.subscribed=false;return on;}
+async function checkEnt(fresh){var P=plug('Purchases');if(!RC_OK||!P)return false;try{if(fresh)await P.invalidateCustomerInfoCache();var r=await timeout(P.getCustomerInfo(),8000);return setSubscribed(r&&r.customerInfo);}catch(e){return SUB.subscribed;}}
+// Both ids are ready (or given up on) before the first request, so a request never goes out without them by accident.
+var SUBREADY=(async function(){
+  if(!isNative)return;
+  SUB.dev=await makeDevId();
+  try{if(await rcConfigure()){var P=plug('Purchases');SUB.rcId=((await timeout(P.getAppUserID(),5000))||{}).appUserID||'';try{P.addCustomerInfoUpdateListener(function(info){setSubscribed(info);});}catch(e){}checkEnt(false);}}catch(e){}
+})();
+async function apiHeaders(){try{await timeout(SUBREADY,6000);}catch(e){}var h={};if(SUB.rcId)h['X-RC-User']=SUB.rcId;if(SUB.dev)h['X-Device']=SUB.dev;return h;}
+function daysLeftText(){var ms=Math.max(0,SUB.endsAt-SUB.now-(Date.now()-SUB.at));if(ms>=DAY){var d=Math.ceil(ms/DAY);return d+(d===1?' day':' days')+' left';}var hr=Math.ceil(ms/3600000);return hr<=1?'less than an hour left':hr+' hours left';}
+// Home screen line: trial countdown, trial over, or scans left this month.
+function subLine(){
+  if(SUB.plan==='trial'){var n=SUB.left||0,over=n<=0;return '<button class="trial'+(over?' over':'')+'" data-act="subscribe"><span class="t">'+(over?'Free trial scans used':'Free trial')+' &middot; '+daysLeftText()+(over?'':' &middot; '+n+' scan'+(n===1?'':'s')+' left')+'</span><span class="go">Subscribe</span></button>';}
+  if(SUB.plan==='none')return '<button class="trial over" data-act="subscribe"><span class="t">'+(SUB.reason==='trial_ended'?'Your free trial has ended':'Subscribe to scan pages')+'</span><span class="go">Subscribe</span></button>';
+  if((SUB.plan==='sub'||SUB.plan==='free')&&usageLeft!=null)return '<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' scan'+(usageLeft===1?'':'s')+' left this month</div>';
+  return '';
+}
+var PW=null,PWBUSY=false;
+var PWHEAD={trial_ended:['Your free trial has ended','Subscribe to keep scanning pages. Every pack you made stays open, free.'],trial_used:['You used your free scans','Subscribe to keep scanning. Every pack you made stays open, free.']};
+function closePaywall(){if(PW){if(PW.parentNode)PW.parentNode.removeChild(PW);PW=null;syncBack();}}
+async function showPaywall(reason){
+  if(PW)return;
+  var hd=PWHEAD[reason]||['Kennari subscription','Turn any workbook page into a lesson you can teach tonight.'];
+  PW=document.createElement('div');PW.id='paywall';PW.setAttribute('role','dialog');PW.setAttribute('aria-label',hd[0]);
+  PW.innerHTML='<div class="in"><button class="pwx" data-pw="close" aria-label="Close">&times;</button><img class="pwimg" src="icon-192.png" alt=""><h2>'+hd[0]+'</h2><p class="pwsub">'+hd[1]+'</p>'
+   +'<ul><li>Up to 40 scans a month: new packs, added pages and homework checks</li><li>A Parent Coach, flash cards, a study guide and a quiz from every scan</li><li>Homework marked, and extra practice on weak spots</li><li>Every child on this phone, one price</li></ul>'
+   +'<div id="pwplans"><div class="pwload">Loading prices&hellip;</div></div><div class="pwerr" id="pwerr" role="status"></div>'
+   +'<button class="btn" id="pwgo">Loading&hellip;</button><div class="pwlinks"><button data-pw="restore">Restore purchases</button><button data-pw="redeem">Have a promo code?</button></div>'
+   +'<p class="pwfine" id="pwfine"></p><button class="pwnot" data-pw="close">Not now</button></div>';
+  document.body.appendChild(PW);syncBack();
+  var chosen=null,loading=true,failed=false,tries=0;
+  function err(m){var e=$('#pwerr');if(e)e.textContent=m||'';}
+  function fine(p){var f=$('#pwfine');if(!f)return;f.innerHTML='Renews automatically at the price shown until you cancel. Cancel any time in Google Play, under Subscriptions, at least 24 hours before the period ends. Payment is charged to your Google Play account. Fair use: up to 40 scans and 60 practice sets a month.<br><a href="'+TERMS_URL+'" target="_blank" rel="noopener">Terms</a> &middot; <a href="'+PRIVACY_URL+'" target="_blank" rel="noopener">Privacy</a>';}
+  fine();
+  async function load(){
+    var box=$('#pwplans'),go=$('#pwgo');if(!box||!go)return;loading=true;failed=false;chosen=null;
+    box.innerHTML='<div class="pwload">Loading prices&hellip;</div>';go.textContent='Loading\u2026';
+    if(!RC_ON){loading=false;failed=true;box.innerHTML='<div class="pwload">Subscriptions are not set up in this build yet.</div>';go.textContent='Close';return;}
+    try{
+      await rcConfigure();var P=plug('Purchases');
+      var off=await timeout(P.getOfferings(),8000),cur=off&&off.current;
+      var pk=((cur&&cur.availablePackages)||[]).filter(function(x){return x&&x.product&&x.product.priceString;});
+      if(!pk.length)throw new Error('no prices');
+      pk.sort(function(a,b){return (a.packageType==='ANNUAL'?-1:0)-(b.packageType==='ANNUAL'?-1:0);});
+      box.innerHTML='';loading=false;err('');
+      pk.forEach(function(p,i){
+        var yr=p.packageType==='ANNUAL',mo=p.packageType==='MONTHLY',b=document.createElement('button');b.className='plan'+(i===0?' on':'');
+        var per=yr&&p.product.price?' &middot; about '+(p.product.currencyCode==='USD'?'$':'')+(p.product.price/12).toFixed(2)+' a month':'';
+        b.innerHTML=(yr?'<i>BEST VALUE</i>':'')+'<b>'+(yr?'Yearly':mo?'Monthly':esc(p.product.title||'Plan'))+' &middot; '+esc(p.product.priceString)+(yr?' / year':mo?' / month':'')+'</b><span>'+(yr?'One payment for the school year'+per:'Cancel any time')+'</span>';
+        b.onclick=function(){chosen=p;box.querySelectorAll('.plan').forEach(function(x){x.classList.remove('on');});b.classList.add('on');buzz('light');};
+        box.appendChild(b);if(i===0)chosen=p;
+      });
+      go.textContent='Subscribe';
+    }catch(e){
+      if(++tries<3){setTimeout(load,1500);return;} // Google Play billing can be slow right after install
+      loading=false;failed=true;box.innerHTML='<div class="pwload"><b>Prices could not load.</b><br>Check your internet and that Google Play is signed in.</div>';go.textContent='Try again';
+    }
+  }
+  PW.addEventListener('click',async function(e){
+    var t=e.target.closest('[data-pw],#pwgo');if(!t)return;var k=t.getAttribute('data-pw');
+    if(k==='close'){if(!PWBUSY)closePaywall();return;}
+    if(k==='redeem'){window.open('https://play.google.com/redeem','_blank');return;}
+    if(PWBUSY)return;
+    if(k==='restore'){
+      if(!RC_ON){err('Subscriptions are not set up in this build yet.');return;}
+      PWBUSY=true;err('Checking\u2026');
+      try{await rcConfigure();var r=await timeout(plug('Purchases').restorePurchases(),15000);if(setSubscribed(r&&r.customerInfo)){toast('Your subscription is back.');refreshUsage();}else err('No active Kennari subscription was found for this Google Play account.');}
+      catch(x){err('Restore did not work. Try again.');}
+      PWBUSY=false;return;
+    }
+    // Subscribe button
+    if(!RC_ON){closePaywall();return;}
+    if(loading){err('Still loading prices, one moment\u2026');return;}
+    if(failed||!chosen){err('');tries=0;load();return;}
+    PWBUSY=true;err('');t.disabled=true;
+    try{var rr=await plug('Purchases').purchasePackage({aPackage:chosen});if(setSubscribed(rr&&rr.customerInfo)){buzz('success');burst(50);toast('Thank you! Kennari is unlocked.');setTimeout(refreshUsage,1500);}else err('The purchase did not finish. Try again.');}
+    catch(x){if(!(x&&(x.userCancelled||x.code==='1'||x.code===1)))err('The purchase did not go through. Nothing was charged.');}
+    PWBUSY=false;if(t)t.disabled=false;
+  });
+  load();
+}
+function manageSub(){window.open(PLAY_SUBS,'_blank');}
+
 /* ---------- network ---------- */
 function apiReady(){if(/yourname/.test(API)||!window.KENNARI_API){toast('Set your server address in config.js first.');return false;}return true;}
 async function post(path,body,signal){
   var r,j;
-  try{r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:signal});}
+  var hd=await apiHeaders();hd['Content-Type']='application/json';
+  try{r=await fetch(API+path,{method:'POST',headers:hd,body:JSON.stringify(body),signal:signal});}
   catch(e){if(e&&e.name==='AbortError')throw e;var ne=new Error('No connection. Check your internet and try again.');ne.network=true;throw ne;}
   try{j=await r.json();}catch(e){j={};}
-  if(!r.ok){var er=new Error(j.message||'Something went wrong. Try again.');er.status=r.status;throw er;}
+  if(!r.ok){var er=new Error(j.message||'Something went wrong. Try again.');er.status=r.status;er.reason=j.reason||'';if(r.status===402){SUB.plan='none';SUB.reason=er.reason;}throw er;}
   j._status=r.status;return j;
 }
-async function refreshUsage(){if(!window.KENNARI_API||/yourname/.test(API))return;try{var r=await fetch(API+'usage?installId='+encodeURIComponent(installId()));var j=await r.json();if(typeof j.packsLeft==='number'){usageLeft=j.packsLeft;if(V.name==='home')render();}}catch(e){}}
+async function refreshUsage(){if(!window.KENNARI_API||/yourname/.test(API))return;try{var r=await fetch(API+'usage?installId='+encodeURIComponent(installId()),{headers:await apiHeaders()});var j=await r.json();if(typeof j.packsLeft==='number'){usageLeft=j.packsLeft;SUB.plan=j.plan||'';SUB.reason=j.reason||'';SUB.left=j.packsLeft;SUB.cap=j.packsCap||null;SUB.endsAt=j.endsAt||0;SUB.now=j.now||Date.now();SUB.at=Date.now();if(j.plan==='sub')SUB.subscribed=true;if(V.name==='home'||V.name==='settings')rerenderKeep();}}catch(e){}}
+// The trial countdown moves on its own while the home screen is open.
+setInterval(function(){if(V.name==='home'&&SUB.plan==='trial'&&!SH&&!PW)rerenderKeep();},60000);
 
 /* ---------- building a pack (with pickup if the app was closed) ---------- */
 var BUILD=null;
@@ -1330,6 +1468,7 @@ function finishPending(j){
 }
 async function build(){
   syncDraftFields();if(!apiReady())return;
+  if(SUB.plan==='none'&&!SUB.subscribed&&isNative){showPaywall(SUB.reason);return;}
   var ap=draft.addTo?getPack(draft.addTo):null;
   if(!ap){var kid=curKid();if(kid){kid.grade=draft.grade;kid.lastSubject=draft.subject;}}
   var fp=hnum(draft.pages.map(function(d){return d.length+':'+d.slice(-64);}).join('|')+'|'+(draft.addTo||'')+'|'+draft.subject+'|'+draft.grade+'|'+draft.note)+'-'+draft.pages.length,reuse=!!(st.pending&&st.pending.fp===fp&&Date.now()-st.pending.t<18*60000);
@@ -1359,7 +1498,8 @@ async function build(){
       toast(r.message||'Lost the connection. Check your internet and try again.');back();return;
     }
     BUILD=null;if(st.pending&&st.pending.rid===rid){delete st.pending;save();}
-    toast(e.message);back();refreshUsage();
+    back();refreshUsage();
+    if(e.status===402&&isNative)showPaywall(e.reason);else toast(e.message);
   }
 }
 function stopBuild(){
@@ -1377,17 +1517,20 @@ async function checkPending(){
   var j=await pollResult(P.rid,180000);
   if(!st.pending||st.pending.rid!==P.rid||(BUILD&&BUILD.rid===P.rid))return;
   var res=finishPending(j);
-  if(res){var pack=res.pack;draft=freshDraft();toast(res.added?'Your new pages were added to '+pack.title+'.':'Your study pack is ready: '+pack.title);if(V.name==='home'||V.name==='new'||(V.name==='pack'&&V.id===pack.id))openBuilt(pack);}
+  if(res){var pack=res.pack;draft=freshDraft();putDraftNow();toast(res.added?'Your new pages were added to '+pack.title+'.':'Your study pack is ready: '+pack.title);if(V.name==='home'||V.name==='new'||(V.name==='pack'&&V.id===pack.id))openBuilt(pack);}
 }
 
+var MORE_BUSY=false;
 async function more(){
+  if(MORE_BUSY)return;
   var p=getPack(V.id),w=weakList(p).map(function(x){return x.q+' (answer: '+x.a+')';});
-  if(!w.length||!apiReady())return;toast('Making practice questions…');
+  if(!w.length||!apiReady())return;toast('Making practice questions…');MORE_BUSY=true;
   try{
     var j=await post('more',{installId:installId(),subject:p.subject,grade:p.grade,weak:w,lang:st.coachLang});
     j.quiz.forEach(function(q){q.id='q'+uid();q.missed=false;q.extra=true;p.quiz.push(q);});
     save();toast(j.quiz.length+' new questions added to the quiz.');if(p.kind==='hw')render();else{V.tab='quiz';render();}
-  }catch(e){toast(e.message);}
+  }catch(e){if(e.status===402&&isNative)showPaywall(e.reason);else toast(e.message);}
+  MORE_BUSY=false;
 }
 
 /* ---------- homework marks (from finished homework included in a scan) ---------- */
@@ -1583,6 +1726,7 @@ async function editKid(k){
 var tourOpen=false;
 function goBack(){
   if(SH){closeSheet(null);return true;}
+  if(PW){if(!PWBUSY)closePaywall();return true;}
   if(tourOpen){closeTour();return true;}
   if(V.fcFull){closeFs();return true;}
   if(V.name==='home')return false;
@@ -1593,7 +1737,7 @@ function goBack(){
   if((V.name==='drill'||V.name==='take')&&getPack(V.id)){V={name:'pack',id:V.id,tab:(V.tab==='coach'||!V.tab)?'coach':V.tab};render();return true;}
   V={name:'home'};render();refreshUsage();return true;
 }
-(function(){var A=plug('App');if(!A)return;try{A.addListener('backButton',function(){if(!goBack())A.exitApp();});A.addListener('resume',function(){checkPending();refreshUsage();});}catch(e){}})();
+(function(){var A=plug('App');if(!A)return;try{A.addListener('backButton',function(){if(!goBack())A.exitApp();});A.addListener('resume',function(){checkPending();checkEnt(true).then(refreshUsage,refreshUsage);});}catch(e){}})();
 // "New study pack" from a long press on the app icon opens kennari://new
 function openFromUrl(u){if(u&&/^kennari:\/\/new/i.test(u)){if(tourOpen)closeTour();if(SH)closeSheet(null);draft=freshDraft();V={name:'new'};render();}}
 (function(){var A=plug('App');if(!A)return;try{A.addListener('appUrlOpen',function(d){openFromUrl(d&&d.url);});var g=A.getLaunchUrl();if(g&&g.then)g.then(function(r){openFromUrl(r&&r.url);}).catch(function(){});}catch(e){}})();
@@ -1608,7 +1752,10 @@ document.addEventListener('click',async function(e){
   if(a==='home'){V={name:'home'};render();refreshUsage();}
   else if(a==='pack'){if(V.name==='hw')return leaveHw();if(!p){V={name:'home'};render();return;}V={name:'pack',id:p.id,tab:(V.tab==='coach'||!V.tab)?'coach':V.tab};render();}
   else if(a==='coach'){V.tab='coach';render();}
-  else if(a==='settings'){V={name:'settings'};render();loadNativeVoices();}
+  else if(a==='settings'){V={name:'settings'};render();loadNativeVoices();refreshUsage();}
+  else if(a==='subscribe'){buzz('light');if(isNative)showPaywall(SUB.plan==='none'?SUB.reason:(SUB.plan==='trial'&&!(SUB.left>0)?'trial_used':''));else toast('Subscriptions are in the Kennari app on Google Play.');}
+  else if(a==='managesub')manageSub();
+  else if(a==='restoresub'){if(!isNative){toast('Restore works in the Kennari app.');return;}showPaywall('');}
   else if(a==='new'){draft=draft.pages.length&&!draft.addTo?draft:freshDraft();V={name:'new'};render();}
   else if(a==='addpages')startAdd(p);
   else if(a==='report'){var rk=b.getAttribute('data-k');if(rk==='card'){var rc=(p.cards||[]).filter(function(x){return x.id===b.getAttribute('data-id');})[0];if(rc)reportItem('card',cardText(rc),p,rc);}else if(rk==='quiz'&&V.take){reportItem('quiz',quizText(V.take.list[V.take.i]),p);}else if(p)reportItem('pack',packText(p),p);}

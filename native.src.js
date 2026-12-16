@@ -9,8 +9,13 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { Haptics } from '@capacitor/haptics';
+import { Device } from '@capacitor/device';
+import { Purchases } from '@revenuecat/purchases-capacitor';
+
+// RevenueCat's public Android key (goog_...). build-www.js fills it in from the RC_ANDROID_KEY repository secret.
+window.KENNARI_RC_KEY = __RC_ANDROID_KEY__;
 
 if (Capacitor.isNativePlatform()) {
   const root = window.Capacitor || Capacitor;
-  root.Plugins = Object.assign(root.Plugins || {}, { App, Camera, Filesystem, Share, SplashScreen, LocalNotifications, TextToSpeech, Haptics });
+  root.Plugins = Object.assign(root.Plugins || {}, { App, Camera, Filesystem, Share, SplashScreen, LocalNotifications, TextToSpeech, Haptics, Device, Purchases });
 }

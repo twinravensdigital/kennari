@@ -4,10 +4,19 @@ compatibility_date = "2025-01-01"
 
 [vars]
 MODEL = "gemini-3.5-flash-lite"
-# TESTING LIMITS - set back to 5 / 20 before launch
-# FREE_PACKS_PER_MONTH counts scans: each new pack, and each time pages are added to a pack (homework checks are included)
-FREE_PACKS_PER_MONTH = "100"
-MORE_PER_MONTH = "200"
+# Subscriptions. "0" while testing; set to "1" right before the store launch (see README, "Before launch").
+# With "1", scanning needs a Kennari subscription or the phone's free trial. Also set the secret: wrangler secret put REVENUECAT_SECRET
+REQUIRE_SUB = "0"
+# Free trial on each phone (no card): 7 days, 3 scans and 5 practice sets in total
+TRIAL_DAYS = "7"
+TRIAL_SCANS = "3"
+TRIAL_MORE = "5"
+# Subscriber fair use per month (scans = new packs, pages added, homework checks)
+SUB_PACKS_PER_MONTH = "40"
+SUB_MORE_PER_MONTH = "60"
+# Only used while REQUIRE_SUB is "0", for requests with no trial or subscription id (older test builds, the web version)
+FREE_PACKS_PER_MONTH = "5"
+MORE_PER_MONTH = "20"
 GLOBAL_DAILY_CAP = "400"
 # Per network address limits, so one person cannot use up the daily cap with made-up install IDs
 IP_PER_MINUTE = "6"

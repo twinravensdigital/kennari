@@ -4,13 +4,26 @@
  * The phone sends photos of workbook / textbook pages (and, if the parent includes them, the child's finished homework).
  * This worker holds the AI key (it never ships inside the app), asks the model for a study pack, checks any finished
  * homework on the same pages, and returns clean JSON. Nothing about the child is collected and no photos are stored.
- * The same /generate call also adds pages to an existing pack (mode "add"); each call uses one free scan.
+ * The same /generate call also adds pages to an existing pack (mode "add"); each call uses one scan.
+ *
+ * Who may scan (see gate()):
+ *   - Subscribers: the app sends its RevenueCat id (X-RC-User). The worker asks RevenueCat whether the "kennari_pro"
+ *     entitlement is active. Up to SUB_PACKS_PER_MONTH scans and SUB_MORE_PER_MONTH practice sets a month.
+ *   - Free trial: the app sends a one-way hash of the phone's id (X-Device). The first time a phone is seen, a
+ *     TRIAL_DAYS-day trial starts with TRIAL_SCANS scans and TRIAL_MORE practice sets in total. The hash stays the same
+ *     after an uninstall, so reinstalling does not start a new trial. No card, no store sign-up.
+ *   - REQUIRE_SUB = "1" (launch): everyone else gets HTTP 402 and the app shows the subscribe screen.
+ *     REQUIRE_SUB = "0" (testing): requests with neither id fall back to the old per-install free limits.
  *
  * Secrets / variables
  *   GEMINI_API_KEY      secret. wrangler secret put GEMINI_API_KEY (same Google billing as your other apps)
  *   MODEL               var (optional). Defaults to gemini-3.5-flash-lite (cheapest). Try gemini-3.5-flash for higher quality.
- *   FREE_PACKS_PER_MONTH var (optional). Free scans per install per month (a new pack or pages added to one). Default 5.
- *   MORE_PER_MONTH      var (optional). "More like these" practice requests per install per month. Default 20.
+ *   REVENUECAT_SECRET   secret. RevenueCat secret API key (starts with sk_). wrangler secret put REVENUECAT_SECRET
+ *   REQUIRE_SUB         var. "1" = a subscription or free trial is needed to scan. "0" = testing (see above).
+ *   TRIAL_DAYS / TRIAL_SCANS / TRIAL_MORE   vars (optional). Free trial length and allowance. Defaults 7 / 3 / 5.
+ *   SUB_PACKS_PER_MONTH / SUB_MORE_PER_MONTH vars (optional). Subscriber fair-use limits. Defaults 40 / 60.
+ *   FREE_PACKS_PER_MONTH var (optional). Only with REQUIRE_SUB "0": scans per install per month without a trial id. Default 5.
+ *   MORE_PER_MONTH      var (optional). Only with REQUIRE_SUB "0": "more practice" requests per install per month. Default 20.
  *   GLOBAL_DAILY_CAP    var (optional). Hard stop for the whole service per day, so a bug or abuse cannot run up a bill. Default 400.
  *   IP_PER_MINUTE       var (optional). AI calls per network address per minute. Default 6.
  *   IP_PER_DAY          var (optional). AI calls per network address per day. Default 60. Stops one person from
@@ -117,7 +130,7 @@ function originList(env) { return (env.ALLOWED_ORIGINS || '').split(',').map((s)
 function corsFor(request, env) {
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, X-RC-User, X-Device',
     'Access-Control-Max-Age': '86400',
   };
   const list = originList(env);
@@ -313,6 +326,75 @@ function reportsPage(list) {
   return page('Kennari reports', h || '<p>No reports yet.</p>');
 }
 
+/* ---------- subscriptions (RevenueCat) and the free trial ---------- */
+const RC_ENTITLEMENT = 'kennari_pro';
+const DAY_MS = 86400000;
+const TRIAL_STARTS_PER_IP_PER_DAY = 20; // new trials per network address per day: stops a script making endless trials
+const PAY = 'Your free trial has ended. Subscribe to keep scanning pages. Your packs stay open either way.';
+const PAY_USED = 'You have used the free trial\'s scans. Subscribe to keep scanning. Your packs stay open either way.';
+const okRc = (s) => typeof s === 'string' && /^[A-Za-z0-9:$_.@-]{8,100}$/.test(s);
+function deviceIdFrom(request) { const d = (request.headers.get('X-Device') || '').trim().toLowerCase(); return /^[a-f0-9]{64}$/.test(d) ? d : ''; }
+
+async function rcLookup(env, appUserId) {
+  const res = await fetch((env.RC_BASE || 'https://api.revenuecat.com') + '/v1/subscribers/' + encodeURIComponent(appUserId), {
+    headers: { Authorization: 'Bearer ' + env.REVENUECAT_SECRET, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) throw new Error('revenuecat ' + res.status);
+  const sub = ((await res.json()) || {}).subscriber;
+  const ent = sub && sub.entitlements && sub.entitlements[RC_ENTITLEMENT];
+  if (!ent) return { active: false };
+  const exp = ent.expires_date ? Date.parse(ent.expires_date) : Infinity;
+  if (!(exp > Date.now())) return { active: false };
+  return { active: true, key: String(sub.original_app_user_id || appUserId), exp: Number.isFinite(exp) ? exp : 0 };
+}
+// Remembers RevenueCat's answer for a few minutes. If RevenueCat cannot be reached, a recent "active" answer still counts until it expires.
+async function subscriberFor(env, id) {
+  const now = Date.now();
+  let cached = null;
+  try { cached = (await usage(env, { op: 'rcget', id })).value; } catch (e) { cached = null; }
+  if (cached && cached.active && now - cached.at < 300000 && (!cached.exp || cached.exp > now)) return cached; // only "subscribed" is remembered, so a new purchase counts at once
+  let fresh;
+  try { fresh = await rcLookup(env, id); } catch (e) {
+    if (cached && cached.active && (!cached.exp || cached.exp > now)) return cached;
+    throw e;
+  }
+  fresh.at = now;
+  try { await usage(env, { op: 'rcput', id, value: fresh }); } catch (e) { /* best effort */ }
+  return fresh;
+}
+function trialCfg(env) { return { days: num(env.TRIAL_DAYS, 7), packs: num(env.TRIAL_SCANS, 3), more: num(env.TRIAL_MORE, 5) }; }
+// Starts (create) or looks up the free trial for this phone. Returns { start, endsAt, active }.
+async function deviceTrial(env, dev, ip, create) {
+  const r = await usage(env, { op: 'trial', dev, ip, create: !!create, perIp: TRIAL_STARTS_PER_IP_PER_DAY });
+  const start = Number(r && r.start) || 0, endsAt = start ? start + trialCfg(env).days * DAY_MS : 0;
+  return { start, endsAt, active: !!start && Date.now() < endsAt };
+}
+// Decides who is asking and which allowance applies. Returns
+//   { ok: true, who, period, caps, plan }  where who/period pick the counters and caps.packs / caps.more are the limits, or
+//   { ok: false, status, body }            to send straight back (402 = show the subscribe screen).
+async function gate(request, env, b, ip, base) {
+  const required = String(env.REQUIRE_SUB || '') === '1';
+  const rc = (request.headers.get('X-RC-User') || '').trim(), dev = deviceIdFrom(request);
+  let subErr = null;
+  if (okRc(rc) && env.REVENUECAT_SECRET) {
+    try {
+      const s = await subscriberFor(env, rc);
+      if (s.active) return { ok: true, plan: 'sub', who: 's:' + s.key, period: '', caps: { ...base, packs: num(env.SUB_PACKS_PER_MONTH, 40), more: num(env.SUB_MORE_PER_MONTH, 60) } };
+    } catch (e) { subErr = e; console.log('revenuecat lookup failed', String(e && e.message)); }
+  }
+  let reason = '';
+  if (dev) {
+    let t = null;
+    try { t = await deviceTrial(env, dev, ip, true); } catch (e) { console.log('trial check failed', String(e && e.message)); }
+    if (t && t.active) { const c = trialCfg(env); return { ok: true, plan: 'trial', who: 't:' + dev, period: 'trial', caps: { ...base, packs: c.packs, more: c.more }, endsAt: t.endsAt }; }
+    if (t && t.start) reason = 'trial_ended';
+  }
+  if (!required) return { ok: true, plan: 'free', who: b.installId, period: '', caps: base };
+  if (subErr) return { ok: false, status: 503, body: { error: 'try_again', message: 'Could not check your subscription. Please try again in a minute.' } };
+  return { ok: false, status: 402, body: { error: 'subscription_required', reason: reason || 'no_trial', message: PAY } };
+}
+
 /* ---------- routes ---------- */
 export default {
   async fetch(request, env, ctx) {
@@ -351,10 +433,14 @@ export default {
         day: num(env.GLOBAL_DAILY_CAP, 400), ipMin: num(env.IP_PER_MINUTE, 6), ipDay: num(env.IP_PER_DAY, 60),
       };
 
+      // What the app shows on the home screen: subscribed, free trial (days and scans left) or trial over.
       if (request.method === 'GET' && path === '/usage') {
         const id = url.searchParams.get('installId');
         if (!okId(id)) return json({ error: 'bad_install' }, 400, cors);
-        return json(await usage(env, { op: 'peek', id, caps }), 200, cors);
+        const g = await gate(request, env, { installId: id }, await ipKey(request), caps);
+        if (!g.ok) return json({ plan: 'none', reason: g.body.reason || '', required: true, packsLeft: 0, moreLeft: 0 }, 200, cors);
+        const left = await usage(env, { op: 'peek', id: g.who, period: g.period, caps: g.caps });
+        return json({ plan: g.plan, packsLeft: left.packsLeft, moreLeft: left.moreLeft, packsCap: g.caps.packs, endsAt: g.endsAt || 0, now: Date.now() }, 200, cors);
       }
 
       // A pack that finished after the app was closed or lost connection.
@@ -375,8 +461,15 @@ export default {
       const es = b.lang === 'es';
       const subject = clip(b.subject, 60), grade = clip(b.grade, 20);
       const ip = await ipKey(request);
-      const take = (kind) => usage(env, { op: 'take', kind, id: b.installId, ip, caps });
-      const refund = (kind) => usage(env, { op: 'refund', kind, id: b.installId, ip });
+      let G = null; // set by the gate before anything is counted
+      const take = (kind) => usage(env, { op: 'take', kind, id: G.who, period: G.period, ip, caps: G.caps });
+      const refund = (kind) => usage(env, { op: 'refund', kind, id: G.who, period: G.period, ip });
+      const limitText = (kind) => G.plan === 'sub' ? (kind === 'more' ? 'You have used this month\'s ' + G.caps.more + ' practice sets. They start again on the 1st.' : 'You have used this month\'s ' + G.caps.packs + ' scans. They start again on the 1st.')
+        : G.plan === 'trial' ? PAY_USED : (kind === 'more' ? 'You have used this month\'s extra practice sets.' : 'You have used this month\'s scans.');
+      // Trial used up: answer 402 so the app opens the subscribe screen.
+      const limitReply = (u, kind) => (G.plan === 'trial' && u.reason === 'limit')
+        ? json({ error: 'subscription_required', reason: 'trial_used', message: PAY_USED }, 402, cors)
+        : json({ error: u.reason, message: limitMessage(u, limitText(kind)), left: u.left }, 429, cors);
 
       if (path === '/generate') {
         const imgs = Array.isArray(b.images) ? b.images : [];
@@ -391,8 +484,10 @@ export default {
           if (prev.state === 'done') return json({ pack: prev.pack, left: prev.left, recovered: true }, 200, cors);
           if (prev.state === 'working') return json({ working: true }, 202, cors);
         }
+        G = await gate(request, env, b, ip, caps);
+        if (!G.ok) return json(G.body, G.status, cors);
         const u = await take('pack');
-        if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s free scans.'), left: u.left }, 429, cors);
+        if (!u.ok) return limitReply(u, 'pack');
         const content = [];
         imgs.forEach((data, i) => { content.push({ text: 'Page ' + (i + 1) + ':' }); content.push({ inlineData: { mimeType: mimes[i], data } }); });
         let ask = 'Subject: ' + (subject || 'not given') + '. Grade: ' + (grade || 'not given') + '. Test topic note from the parent: ' + clip(b.note, 200) + '.';
@@ -443,7 +538,7 @@ export default {
             if (rid) await usage(env, { op: 'putResult', id: b.installId, rid, data: { state: 'failed', message: out.body.message } });
             return out;
           }
-          const left = (await usage(env, { op: 'peek', id: b.installId, caps })).packsLeft;
+          const left = (await usage(env, { op: 'peek', id: G.who, period: G.period, caps: G.caps })).packsLeft;
           if (rid) await usage(env, { op: 'putResult', id: b.installId, rid, data: { state: 'done', pack, left } });
           return { status: 200, body: { pack, left } };
         })();
@@ -455,8 +550,10 @@ export default {
       if (path === '/more') {
         const weak = (Array.isArray(b.weak) ? b.weak : []).slice(0, 12).map((w) => clip(w, 300)).filter(Boolean);
         if (!weak.length) return json({ error: 'bad_request', message: 'Nothing to practice yet.' }, 400, cors);
+        G = await gate(request, env, b, ip, caps);
+        if (!G.ok) return json(G.body, G.status, cors);
         const u = await take('more');
-        if (!u.ok) return json({ error: u.reason, message: limitMessage(u, 'You have used this month\'s extra practice sets.') }, 429, cors);
+        if (!u.ok) return limitReply(u, 'more');
         try {
           const t0 = Date.now();
           let r;
@@ -507,9 +604,11 @@ export class Usage {
       ['rq:', (k) => k.split(':').pop() < day2], ['st:', (k) => k.split(':')[1] < month13],
       ['rep:', (k) => Number(k.split(':')[1]) < now.getTime() - 180 * 86400000],
       ['n:', (k) => k.slice(k.indexOf(':', 2) + 1) < hour1],
+      ['ti:', (k) => k.split(':').pop() < day2],
     ];
     for (const [prefix, old] of rules) await this.sweep(prefix, (k) => old(k));
     await this.sweep('r:', (k, v) => !v || !v.t || now.getTime() - v.t > RESULT_KEEP_MS, true);
+    await this.sweep('rc:', (k, v) => !v || !v.at || now.getTime() - v.at > 86400000, true);
     await st.setAlarm(Date.now() + 60 * 60 * 1000);
   }
 
@@ -557,6 +656,19 @@ export class Usage {
       return out({ list });
     }
 
+    // Free trial start per phone (hashed id). Kept so a reinstall does not start a new trial.
+    if (b.op === 'trial') {
+      const tk = 'ts:' + b.dev;
+      let start = (await st.get(tk)) || 0;
+      if (!start && b.create) {
+        const day = new Date().toISOString().slice(0, 10), ik = 'ti:' + (b.ip || 'x') + ':' + day, n = (await st.get(ik)) || 0;
+        if (n < (b.perIp || 20)) { start = Date.now(); await st.put(tk, start); await st.put(ik, n + 1); await this.ensureAlarm(); }
+      }
+      return out({ start });
+    }
+    if (b.op === 'rcget') { const v = await st.get('rc:' + b.id); return out({ value: v || null }); }
+    if (b.op === 'rcput') { await st.put('rc:' + b.id, b.value); await this.ensureAlarm(); return out({ ok: true }); }
+
     if (b.op === 'putResult') {
       await st.put('r:' + b.rid, { id: b.id, t: Date.now(), ...b.data });
       await this.ensureAlarm();
@@ -572,7 +684,8 @@ export class Usage {
     const now = new Date();
     const ym = now.toISOString().slice(0, 7), ymd = now.toISOString().slice(0, 10), ymdhm = now.toISOString().slice(0, 16);
     const PFX = { pack: 'p', more: 'm' }, CAP = { pack: 'packs', more: 'more' };
-    const key = (k) => PFX[k] + ':' + b.id + ':' + ym, kDay = 'd:' + ymd;
+    // period "trial" = one allowance for the whole trial; otherwise the counts start again each month.
+    const key = (k) => PFX[k] + ':' + b.id + ':' + (b.period || ym), kDay = 'd:' + ymd;
     const kIpDay = b.ip ? 'i:' + b.ip + ':' + ymd : null, kIpMin = b.ip ? 'n:' + b.ip + ':' + ymdhm : null;
     const caps = b.caps || {};
     const used = {};
