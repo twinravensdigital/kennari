@@ -49,7 +49,7 @@ If a pack is too long for one AI answer, the server asks again for a shorter one
 
 If a scan fails with `generation_failed`, check that billing is on for the Google project that owns the key and that `MODEL` in `wrangler.toml` is valid.
 
-Free limits are set in `wrangler.toml`: 5 scans (a new pack, or pages added to a pack, homework checks included) and 20 "more practice" sets per install per month, and a global daily cap of 400 calls so a bug or abuse cannot run up a bill. On top of that, each network address gets 6 AI calls a minute and 60 a day (`IP_PER_MINUTE`, `IP_PER_DAY`), so one person cannot use up the daily cap by making up install IDs. Addresses are never stored, only a daily-changing one-way hash, and old counts are deleted automatically.
+Limits are set in `wrangler.toml`. Each phone gets one free trial with no card: 3 days from its first scan, 3 scans (a new pack, or pages added to a pack, homework checks included) and 5 "more practice" sets (`TRIAL_DAYS`, `TRIAL_SCANS`, `TRIAL_MORE`). Subscribers get 40 scans and 60 practice sets a month (`SUB_PACKS_PER_MONTH`, `SUB_MORE_PER_MONTH`). With `REQUIRE_SUB = "0"` (testing), requests that carry neither a trial id nor a subscription fall back to 5 scans and 20 practice sets per install per month. There is also a global daily cap of 400 calls so a bug or abuse cannot run up a bill. On top of that, each network address gets 6 AI calls a minute and 60 a day (`IP_PER_MINUTE`, `IP_PER_DAY`), so one person cannot use up the daily cap by making up install IDs. Addresses are never stored, only a daily-changing one-way hash, and old counts are deleted automatically.
 
 `ALLOWED_ORIGINS` is set to `https://localhost`, which is the Android app. Browser pages on any other website are refused. If you test the app in a desktop browser, add that address too (for example `http://localhost:8080`), or leave the variable empty while testing.
 
@@ -114,8 +114,29 @@ First launch shows a short tour for parents, with a sample pack they can open wi
 - Account deletion: not required, because there are no accounts. The in-app "Delete all packs" covers local data.
 - App access: no login, nothing to provide to reviewers.
 - Store listing should say it can make mistakes and that answers should be checked against the page.
-- If you add a paid tier later, use Google Play Billing (Play requires it for digital subscriptions).
+- Data safety form: "Device or other IDs" is collected (a one-way code made from the device ID, for the free trial and fraud prevention), and purchase history is handled by Google Play and RevenueCat. Nothing is shared for advertising.
 
 ## Ideas for after v1
 
-Subscription for more scans with Google Play Billing; teach-back (the child explains an idea out loud and gets feedback; removed from v1, the earlier code is in the git history); spelling lists with audio; combine packs for a unit test; step-by-step help for one problem; Google Play Integrity check; full Spanish app screens (today only the Parent Coach content is in Spanish).
+Teach-back (the child explains an idea out loud and gets feedback; removed from v1, the earlier code is in the git history); spelling lists with audio; combine packs for a unit test; step-by-step help for one problem; Google Play Integrity check; full Spanish app screens (today only the Parent Coach content is in Spanish).
+
+## Subscriptions and the free trial
+
+- $3.99 a month or $29.99 a year, through Google Play, checked with RevenueCat. Nobody signs in.
+- Free trial: 3 days, 3 scans and 5 practice sets per phone, no card. The 3 days start with the first scan, not when the app is installed. It is run by the worker against a one-way code made from the phone's device ID, so reinstalling does not start a new trial.
+- No paywall when the app opens (Google Play rejected Schooled for a first-open paywall whose prices did not load). The subscribe screen only appears when a scan or "more practice" needs a subscription, or when the parent taps Subscribe on the home screen or in Settings. Packs already made always stay open.
+- The worker decides who may scan (`gate()` in `worker.js`). The app sends `X-RC-User` (RevenueCat's id) and `X-Device` (the trial code) with every request.
+
+### Before launch (one time)
+
+1. **Google Play Console** > Kennari > Monetize > Subscriptions: create one subscription with product ID `kennari_pro`, and two auto-renewing base plans: monthly at $3.99 and yearly at $29.99. Do not add a free-trial offer (the trial is in the app).
+2. **RevenueCat** (app.revenuecat.com): create a project "Kennari", add a Google Play app with package `com.twinravensdigital.kennari`, and give it the Play service account file (the same one Schooled uses works once it has access to Kennari in Play Console > Users and permissions). Then:
+   - Entitlements: add `kennari_pro`.
+   - Products: import the monthly and yearly base plans and attach both to `kennari_pro`.
+   - Offerings: make the default offering current, with a Monthly package and an Annual package.
+3. **Keys**:
+   - RevenueCat > API keys > the public Google Play key (starts with `goog_`): add it in GitHub, kennari repo > Settings > Secrets and variables > Actions > New repository secret, name `RC_ANDROID_KEY`.
+   - RevenueCat > API keys > a secret key (starts with `sk_`): add it in Cloudflare > Workers > kennari > Settings > Variables and Secrets > Add, type Secret, name `REVENUECAT_SECRET`.
+4. Run **Android release bundle** in the Actions tab, upload the `.aab` to Internal testing, and add yourself under Play Console > Settings > License testing so test purchases are free.
+5. Right before submitting for review: in `wrangler.toml` set `REQUIRE_SUB = "1"` and upload it (Cloudflare redeploys the worker). Reset nothing else: the trial and subscriber limits are already the launch values.
+

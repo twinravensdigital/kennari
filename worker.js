@@ -9,8 +9,8 @@
  * Who may scan (see gate()):
  *   - Subscribers: the app sends its RevenueCat id (X-RC-User). The worker asks RevenueCat whether the "kennari_pro"
  *     entitlement is active. Up to SUB_PACKS_PER_MONTH scans and SUB_MORE_PER_MONTH practice sets a month.
- *   - Free trial: the app sends a one-way hash of the phone's id (X-Device). The first time a phone is seen, a
- *     TRIAL_DAYS-day trial starts with TRIAL_SCANS scans and TRIAL_MORE practice sets in total. The hash stays the same
+ *   - Free trial: the app sends a one-way hash of the phone's id (X-Device). The phone's first scan (or practice set)
+ *     starts a TRIAL_DAYS-day trial with TRIAL_SCANS scans and TRIAL_MORE practice sets in total. The hash stays the same
  *     after an uninstall, so reinstalling does not start a new trial. No card, no store sign-up.
  *   - REQUIRE_SUB = "1" (launch): everyone else gets HTTP 402 and the app shows the subscribe screen.
  *     REQUIRE_SUB = "0" (testing): requests with neither id fall back to the old per-install free limits.
@@ -20,7 +20,7 @@
  *   MODEL               var (optional). Defaults to gemini-3.5-flash-lite (cheapest). Try gemini-3.5-flash for higher quality.
  *   REVENUECAT_SECRET   secret. RevenueCat secret API key (starts with sk_). wrangler secret put REVENUECAT_SECRET
  *   REQUIRE_SUB         var. "1" = a subscription or free trial is needed to scan. "0" = testing (see above).
- *   TRIAL_DAYS / TRIAL_SCANS / TRIAL_MORE   vars (optional). Free trial length and allowance. Defaults 7 / 3 / 5.
+ *   TRIAL_DAYS / TRIAL_SCANS / TRIAL_MORE   vars (optional). Free trial length and allowance. Defaults 3 / 3 / 5.
  *   SUB_PACKS_PER_MONTH / SUB_MORE_PER_MONTH vars (optional). Subscriber fair-use limits. Defaults 40 / 60.
  *   FREE_PACKS_PER_MONTH var (optional). Only with REQUIRE_SUB "0": scans per install per month without a trial id. Default 5.
  *   MORE_PER_MONTH      var (optional). Only with REQUIRE_SUB "0": "more practice" requests per install per month. Default 20.
@@ -363,7 +363,7 @@ async function subscriberFor(env, id) {
   try { await usage(env, { op: 'rcput', id, value: fresh }); } catch (e) { /* best effort */ }
   return fresh;
 }
-function trialCfg(env) { return { days: num(env.TRIAL_DAYS, 7), packs: num(env.TRIAL_SCANS, 3), more: num(env.TRIAL_MORE, 5) }; }
+function trialCfg(env) { return { days: num(env.TRIAL_DAYS, 3), packs: num(env.TRIAL_SCANS, 3), more: num(env.TRIAL_MORE, 5) }; }
 // Starts (create) or looks up the free trial for this phone. Returns { start, endsAt, active }.
 async function deviceTrial(env, dev, ip, create) {
   const r = await usage(env, { op: 'trial', dev, ip, create: !!create, perIp: TRIAL_STARTS_PER_IP_PER_DAY });
@@ -373,7 +373,7 @@ async function deviceTrial(env, dev, ip, create) {
 // Decides who is asking and which allowance applies. Returns
 //   { ok: true, who, period, caps, plan }  where who/period pick the counters and caps.packs / caps.more are the limits, or
 //   { ok: false, status, body }            to send straight back (402 = show the subscribe screen).
-async function gate(request, env, b, ip, base) {
+async function gate(request, env, b, ip, base, use) {
   const required = String(env.REQUIRE_SUB || '') === '1';
   const rc = (request.headers.get('X-RC-User') || '').trim(), dev = deviceIdFrom(request);
   let subErr = null;
@@ -386,8 +386,11 @@ async function gate(request, env, b, ip, base) {
   let reason = '';
   if (dev) {
     let t = null;
-    try { t = await deviceTrial(env, dev, ip, true); } catch (e) { console.log('trial check failed', String(e && e.message)); }
-    if (t && t.active) { const c = trialCfg(env); return { ok: true, plan: 'trial', who: 't:' + dev, period: 'trial', caps: { ...base, packs: c.packs, more: c.more }, endsAt: t.endsAt }; }
+    // The trial clock starts with the phone's first scan or practice set, not when the app is first opened.
+    try { t = await deviceTrial(env, dev, ip, use !== false); } catch (e) { console.log('trial check failed', String(e && e.message)); }
+    const c = trialCfg(env);
+    if (t && t.active) return { ok: true, plan: 'trial', who: 't:' + dev, period: 'trial', caps: { ...base, packs: c.packs, more: c.more }, endsAt: t.endsAt };
+    if (t && !t.start && use === false) return { ok: true, plan: 'trial', who: 't:' + dev, period: 'trial', caps: { ...base, packs: c.packs, more: c.more }, endsAt: 0, days: c.days };
     if (t && t.start) reason = 'trial_ended';
   }
   if (!required) return { ok: true, plan: 'free', who: b.installId, period: '', caps: base };
@@ -437,10 +440,10 @@ export default {
       if (request.method === 'GET' && path === '/usage') {
         const id = url.searchParams.get('installId');
         if (!okId(id)) return json({ error: 'bad_install' }, 400, cors);
-        const g = await gate(request, env, { installId: id }, await ipKey(request), caps);
+        const g = await gate(request, env, { installId: id }, await ipKey(request), caps, false);
         if (!g.ok) return json({ plan: 'none', reason: g.body.reason || '', required: true, packsLeft: 0, moreLeft: 0 }, 200, cors);
         const left = await usage(env, { op: 'peek', id: g.who, period: g.period, caps: g.caps });
-        return json({ plan: g.plan, packsLeft: left.packsLeft, moreLeft: left.moreLeft, packsCap: g.caps.packs, endsAt: g.endsAt || 0, now: Date.now() }, 200, cors);
+        return json({ plan: g.plan, packsLeft: left.packsLeft, moreLeft: left.moreLeft, packsCap: g.caps.packs, endsAt: g.endsAt || 0, trialDays: g.days || trialCfg(env).days, now: Date.now() }, 200, cors);
       }
 
       // A pack that finished after the app was closed or lost connection.
@@ -484,7 +487,7 @@ export default {
           if (prev.state === 'done') return json({ pack: prev.pack, left: prev.left, recovered: true }, 200, cors);
           if (prev.state === 'working') return json({ working: true }, 202, cors);
         }
-        G = await gate(request, env, b, ip, caps);
+        G = await gate(request, env, b, ip, caps, true);
         if (!G.ok) return json(G.body, G.status, cors);
         const u = await take('pack');
         if (!u.ok) return limitReply(u, 'pack');
@@ -550,7 +553,7 @@ export default {
       if (path === '/more') {
         const weak = (Array.isArray(b.weak) ? b.weak : []).slice(0, 12).map((w) => clip(w, 300)).filter(Boolean);
         if (!weak.length) return json({ error: 'bad_request', message: 'Nothing to practice yet.' }, 400, cors);
-        G = await gate(request, env, b, ip, caps);
+        G = await gate(request, env, b, ip, caps, true);
         if (!G.ok) return json(G.body, G.status, cors);
         const u = await take('more');
         if (!u.ok) return limitReply(u, 'more');

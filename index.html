@@ -1209,9 +1209,10 @@ try{if(window.speechSynthesis)speechSynthesis.onvoiceschanged=function(){if(V.na
 function subCard(){
   var t;
   if(SUB.subscribed||SUB.plan==='sub')t='<b>Subscribed.</b> '+(usageLeft!=null?usageLeft+' of '+(SUB.cap||40)+' scans left this month.':'Up to 40 scans a month.');
+  else if(SUB.plan==='trial'&&!SUB.endsAt)t='<b>Free trial:</b> '+(SUB.left||0)+' scans and '+SUB.days+' days, starting with your first scan. No card needed.';
   else if(SUB.plan==='trial')t='<b>Free trial:</b> '+daysLeftText()+', '+(SUB.left||0)+' scan'+(SUB.left===1?'':'s')+' left. No card needed.';
   else if(SUB.plan==='none')t=SUB.reason==='trial_ended'?'<b>Your free trial has ended.</b> Every pack you made stays open, free.':'A subscription is needed to scan pages.';
-  else t='$3.99 a month or $29.99 a year after the 7-day free trial.';
+  else t='$3.99 a month or $29.99 a year after the 3-day free trial.';
   var on=SUB.subscribed||SUB.plan==='sub';
   return '<div class="card"><h2>Subscription</h2><p style="margin-top:0">'+t+'</p>'+(on?'<button class="btn sec" data-act="managesub">Manage in Google Play</button>':'<button class="btn" data-act="subscribe">See plans</button>')
     +'<button class="linkbtn" data-act="restoresub" style="margin-top:6px">Restore purchases</button><div class="small mute" style="margin-top:8px">Support ID: '+esc(installId().slice(0,13))+'</div></div>';
@@ -1285,7 +1286,7 @@ function syncDraftFields(){var a=$('#dsub'),b=$('#dgr'),c=$('#ddt'),d=$('#dnt');
  * through Google Play with RevenueCat (its anonymous id). Both ids go to the worker on every request, and the worker decides.
  * There is no paywall on first open: it only appears when a scan needs a subscription, or when the parent taps Subscribe. */
 var RC_KEY=String(window.KENNARI_RC_KEY||''),RC_ON=isNative&&/^goog_/.test(RC_KEY),ENT='kennari_pro',RC_OK=false;
-var SUB={rcId:'',dev:'',subscribed:false,plan:'',left:null,cap:null,endsAt:0,now:0,at:0,reason:''};
+var SUB={rcId:'',dev:'',subscribed:false,plan:'',left:null,cap:null,endsAt:0,now:0,at:0,reason:'',days:3};
 var TERMS_URL='https://twinravensdigital.com/kennari-privacy.html#terms',PRIVACY_URL='https://twinravensdigital.com/kennari-privacy.html';
 var PLAY_SUBS='https://play.google.com/store/account/subscriptions?package=com.twinravensdigital.kennari';
 function timeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'));},ms);})]);}
@@ -1307,6 +1308,7 @@ async function apiHeaders(){try{await timeout(SUBREADY,6000);}catch(e){}var h={}
 function daysLeftText(){var ms=Math.max(0,SUB.endsAt-SUB.now-(Date.now()-SUB.at));if(ms>=DAY){var d=Math.ceil(ms/DAY);return d+(d===1?' day':' days')+' left';}var hr=Math.ceil(ms/3600000);return hr<=1?'less than an hour left':hr+' hours left';}
 // Home screen line: trial countdown, trial over, or scans left this month.
 function subLine(){
+  if(SUB.plan==='trial'&&!SUB.endsAt)return '<button class="trial" data-act="subscribe"><span class="t">Free trial &middot; '+(SUB.left||0)+' scans, '+SUB.days+' days from your first scan</span><span class="go">Plans</span></button>';
   if(SUB.plan==='trial'){var n=SUB.left||0,over=n<=0;return '<button class="trial'+(over?' over':'')+'" data-act="subscribe"><span class="t">'+(over?'Free trial scans used':'Free trial')+' &middot; '+daysLeftText()+(over?'':' &middot; '+n+' scan'+(n===1?'':'s')+' left')+'</span><span class="go">Subscribe</span></button>';}
   if(SUB.plan==='none')return '<button class="trial over" data-act="subscribe"><span class="t">'+(SUB.reason==='trial_ended'?'Your free trial has ended':'Subscribe to scan pages')+'</span><span class="go">Subscribe</span></button>';
   if((SUB.plan==='sub'||SUB.plan==='free')&&usageLeft!=null)return '<div class="small mute" style="margin:-6px 0 14px">'+usageLeft+' scan'+(usageLeft===1?'':'s')+' left this month</div>';
@@ -1389,7 +1391,7 @@ async function post(path,body,signal){
   if(!r.ok){var er=new Error(j.message||'Something went wrong. Try again.');er.status=r.status;er.reason=j.reason||'';if(r.status===402){SUB.plan='none';SUB.reason=er.reason;}throw er;}
   j._status=r.status;return j;
 }
-async function refreshUsage(){if(!window.KENNARI_API||/yourname/.test(API))return;try{var r=await fetch(API+'usage?installId='+encodeURIComponent(installId()),{headers:await apiHeaders()});var j=await r.json();if(typeof j.packsLeft==='number'){usageLeft=j.packsLeft;SUB.plan=j.plan||'';SUB.reason=j.reason||'';SUB.left=j.packsLeft;SUB.cap=j.packsCap||null;SUB.endsAt=j.endsAt||0;SUB.now=j.now||Date.now();SUB.at=Date.now();if(j.plan==='sub')SUB.subscribed=true;if(V.name==='home'||V.name==='settings')rerenderKeep();}}catch(e){}}
+async function refreshUsage(){if(!window.KENNARI_API||/yourname/.test(API))return;try{var r=await fetch(API+'usage?installId='+encodeURIComponent(installId()),{headers:await apiHeaders()});var j=await r.json();if(typeof j.packsLeft==='number'){usageLeft=j.packsLeft;SUB.plan=j.plan||'';SUB.reason=j.reason||'';SUB.left=j.packsLeft;SUB.cap=j.packsCap||null;SUB.endsAt=j.endsAt||0;SUB.days=j.trialDays||3;SUB.now=j.now||Date.now();SUB.at=Date.now();if(j.plan==='sub')SUB.subscribed=true;if(V.name==='home'||V.name==='settings')rerenderKeep();}}catch(e){}}
 // The trial countdown moves on its own while the home screen is open.
 setInterval(function(){if(V.name==='home'&&SUB.plan==='trial'&&!SH&&!PW)rerenderKeep();},60000);
 
