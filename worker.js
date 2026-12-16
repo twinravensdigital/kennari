@@ -35,7 +35,8 @@ const SYSTEM = `You help parents help their child study for a school test. You r
 Return ONLY one JSON object, no markdown fences, no commentary. Rules:
 - Use ONLY what is on the pages. Do not add outside facts. If a page is blurry or cut off, say so in "notes" and mark affected items "check": true instead of guessing.
 - Write for a busy parent who may not remember the subject, and for the child's grade level.
-- Every flashcard and quiz question needs "source": a short exact snippet (max 20 words) copied from the page that supports it. If you cannot find one, set "check": true.
+- Every flashcard and quiz question needs "source": a short exact snippet (max 12 words) copied from the page that supports it. If you cannot find one, set "check": true.
+- Spelling and word-list pages: the answer on the card is the actual word (for example "paint"), never a label like "long a word" or "spelling word". Front: a clue such as the meaning, a sentence with a blank, or "Spell the long a word that means to cover with color". Back: the word.
 - Keep wording simple. Flashcards: short fronts, short backs. Quiz: mix of "mc" (exactly 4 choices, "answer" is the exact text of the correct choice) and "short" (answer is a short phrase). "why" is one sentence a parent could say out loud to explain the answer.
 - Give every flashcard and quiz question a short "topic" (2 to 4 words). Reuse the same topic names so there are 3 to 6 topics in total.
 - "notes" is read by the parent. Write plain sentences. When items are uncertain, say they are "marked CHECK THIS". Never mention JSON field names or values like true or false.
@@ -59,7 +60,7 @@ JSON shape:
 }
 "taughtNow": include an entry only when the method shown on the pages clearly differs from the traditional method (for example number lines, area models, making ten, or sounding out vs memorizing). Base "newWay" on what the pages actually show. Up to 4 entries, or an empty array if the methods are traditional.
 "steps" and "workedExamples": when the pages have problems to solve (math, or calculations in science), every problem gets "steps" (2 to 6 short lines, in the method the pages use) and "workedExamples" has 2 to 4 of them solved. Otherwise "steps" is an empty array and "workedExamples" is empty.
-Aim for 12 to 30 flashcards, 4 to 10 study guide sections, and 8 to 15 quiz questions, scaled to how much material there is.
+Aim for 12 to 30 flashcards, 4 to 10 study guide sections, and 12 to 20 quiz questions, scaled to how much material there is.
 FINISHED HOMEWORK: Some photos may be the child's finished homework or classwork, with answers the child wrote by hand. For those pages, also fill "homework":
 - "summary": one friendly sentence for the parent about how the homework went.
 - "items": one entry per answer the child wrote. "page" is the photo number, "num" the question number or label, "q" the question shortened, "childAnswer" what the child wrote, "status" is "right", "wrong" or "unsure", "whyWrong" one plain sentence a parent could say out loud, "parentTip" one short tip for explaining it, "topic" one of the pack's topic names when it fits, "steps" the correct solution, one short line per step.
@@ -85,7 +86,7 @@ MATH PACK RULES. These come before the general rules above:
 - "explainItSimply": explain the method, not definitions.
 - Write math plainly: × for times, ÷ for divide, / for fractions like 3/4, ^ for powers. No LaTeX.`;
 // Used when a full pack is too long for one answer: the same pack, written shorter.
-const COMPACT = '\nKEEP IT COMPACT: the last answer was too long. At most 20 flashcards, 10 quiz questions, 3 worked examples, 5 study guide sections, 4 explainItSimply entries and 25 homework items. Steps at most 4 short lines. Keep every text short.';
+const COMPACT = '\nKEEP IT COMPACT: the last answer was too long. At most 20 flashcards, 15 quiz questions, 3 worked examples, 5 study guide sections, 4 explainItSimply entries and 25 homework items. Steps at most 4 short lines. Keep every text short.';
 const SYSTEM_ES_LIST = '\nParent-facing fields to write in Spanish: notes, every field of parentBrief, every field of taughtNow, quiz "why", and homework summary, whyWrong and parentTip. Topic names stay in the language of the pages, and so do homework q, childAnswer and rightAnswer.';
 
 const SYSTEM_MORE = `You write extra practice questions for a child, aimed at things they got wrong. You receive the questions or cards they missed.
@@ -140,6 +141,12 @@ function extractJson(text) {
   return JSON.parse(text.slice(a, b + 1));
 }
 
+// The AI sometimes puts the category on a spelling card ("Long a spelling word") instead of the word. Use the word from the page.
+function fixLabelBack(back, source) {
+  const b = String(back || ''), s = String(source || '').trim().replace(/^["'\u201c]+|["'\u201d.,!?]+$/g, '');
+  if (s && s.split(/\s+/).length <= 3 && /\b(spelling|vocabulary|vocab|sight|word ?list|long [aeiou]|short [aeiou])\b.*\bwords?\b|\b(spelling|vocabulary|sight) words?\b/i.test(b) && b.toLowerCase().indexOf(s.toLowerCase()) < 0) return s;
+  return b;
+}
 function cleanQuiz(list, cap) {
   const out = [];
   (Array.isArray(list) ? list : []).slice(0, cap).forEach((q) => {
@@ -206,9 +213,9 @@ function cleanPack(raw) {
       steps: (Array.isArray(x && x.steps) ? x.steps : []).slice(0, 8).map((st) => (typeof st === 'string' ? { write: clip(st, 200), say: '' } : { write: clip(st && st.write, 200), say: clip(st && st.say, 300) })).filter((st) => st.write),
       check: !!(x && x.check) || mathMismatch(x && x.problem, x && x.answer),
     })).filter((x) => x.problem && x.steps.length),
-    flashcards: (Array.isArray(raw.flashcards) ? raw.flashcards : []).slice(0, 50).map((c) => ({ topic: clip(c && c.topic, 60), front: clip(c && c.front, 300), back: clip(c && c.back, 400), hint: clip(c && c.hint, 200), source: clip(c && c.source, 200), check: !!(c && c.check) || mathMismatch(c && c.front, c && c.back), steps: cleanSteps(c && c.steps) })).filter((c) => c.front && c.back),
+    flashcards: (Array.isArray(raw.flashcards) ? raw.flashcards : []).slice(0, 50).map((c) => ({ topic: clip(c && c.topic, 60), front: clip(c && c.front, 300), back: clip(fixLabelBack(c && c.back, c && c.source), 400), hint: clip(c && c.hint, 200), source: clip(c && c.source, 200), check: !!(c && c.check) || mathMismatch(c && c.front, c && c.back), steps: cleanSteps(c && c.steps) })).filter((c) => c.front && c.back),
     studyGuide: (Array.isArray(raw.studyGuide) ? raw.studyGuide : []).slice(0, 12).map((s) => ({ heading: clip(s && s.heading, 120), points: strs(s && s.points, 10, 300) })).filter((s) => s.heading && s.points.length),
-    quiz: cleanQuiz(raw.quiz, 20),
+    quiz: cleanQuiz(raw.quiz, 25),
     homework: cleanHomework(raw.homework),
   };
 }

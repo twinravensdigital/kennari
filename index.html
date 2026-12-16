@@ -351,6 +351,48 @@ select{-webkit-appearance:none;appearance:none;background-image:url("data:image/
 @media(prefers-reduced-motion:reduce){*,::view-transition-old(root),::view-transition-new(root){animation-duration:.01s!important;transition-duration:.01s!important}}
 .linkbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;border:0;background:none;color:var(--mute);font-weight:700;font-size:13.5px;padding:12px 8px;cursor:pointer}.linkbtn .ic{width:15px;height:15px}
 .thumbs .heic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;background:#eef0f6;color:var(--mute);font-size:11px;font-weight:800}.thumbs .heic .ic{width:22px;height:22px}
+
+/* full-screen flash cards */
+body.fsopen{overflow:hidden}
+#fcfs{position:fixed;inset:0;z-index:70;background:#2b2f3a;display:flex;flex-direction:column;padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));animation:shfade .2s ease}
+#fcfs .fsbar{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#e8eaf0;font-weight:700;font-size:14px;min-height:42px;padding:0 4px}
+#fcfs .fsbar>div{display:flex;gap:8px}
+#fcfs .fsx{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:99px;padding:9px 15px;font:inherit;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+#fcfs .fsx .ic{width:17px;height:17px}
+#fcfs .fsmain{flex:1;min-height:0;display:flex;align-items:stretch;gap:8px}
+#fcfs .fsnv{flex:none;width:46px;border:0;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center}
+#fcfs .fsnv .ic{width:26px;height:26px}
+#fcfs .deck{flex:1;min-width:0;margin:0;display:flex}
+#fcfs .deck::before,#fcfs .deck::after{display:none}
+#fcfs .fc{aspect-ratio:auto;width:100%;height:100%}
+#fcfs .face{padding:64px 28px 30px}
+#fcfs .face .txt{font-size:clamp(24px,6.2vmin,46px)}
+#fcfs .face.m .txt{font-size:clamp(21px,5vmin,36px)}
+#fcfs .face.l .txt{font-size:clamp(17px,3.9vmin,28px)}
+#fcfs .face .steps,#fcfs .face .sub{font-size:clamp(14px,3vmin,20px)}
+#fcfs .face .tap{font-size:12px}
+@media (orientation:landscape) and (max-height:540px){.fc{aspect-ratio:auto;height:calc(100vh - 120px);min-height:220px}}
+/* folding Parent Coach sections */
+.fold{padding-top:12px;padding-bottom:12px}
+.foldh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.foldh h2{margin:0!important;flex:0 1 auto}
+.foldh .cnt{flex:none;font-size:12px;font-weight:700;color:var(--mute);background:#eef0f4;border-radius:99px;padding:2px 8px}
+.foldh .ic{margin-left:auto;flex:none;width:20px;height:20px;transition:transform .2s;color:var(--mute)}
+.fold.on .foldh .ic{transform:rotate(90deg)}
+.foldb{margin-top:10px}
+.exnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 2px}
+.exnav b{font-size:13px;color:var(--mute)}
+.exnav .pg{display:flex;gap:6px}
+.exnav button{border:1px solid var(--line);background:#fff;border-radius:99px;width:38px;height:34px;display:flex;align-items:center;justify-content:center}
+.exnav button[disabled]{opacity:.35}
+.qlen{margin:12px 0 4px}
+/* photo bar: stays at the bottom once the first page is in, so the next photo is one tap away */
+.capbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:rgba(236,238,242,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #d8dbe3;padding:8px 12px calc(8px + env(safe-area-inset-bottom));animation:shfade .2s ease}
+.capbar .in{display:flex;gap:8px;width:100%;max-width:640px}
+.capbar .btn{margin:0;padding-left:10px;padding-right:10px}
+.capbar .cb1{flex:1.3}.capbar .cb2{flex:0 0 56px}.capbar .cb3{flex:1}
+body.has-capbar #app{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body.has-capbar #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -519,6 +561,8 @@ document.addEventListener('keydown',function(e){
 
 /* ---------- icons (one style everywhere) ---------- */
 var ICP={
+ expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+ shrink:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
  back:'<path d="M15 5l-7 7 7 7"/>',
  more:'<circle cx="12" cy="5.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="18.5" r="1.3" fill="currentColor"/>',
  camera:'<path d="M4 8h3l1.5-2.2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
@@ -601,7 +645,7 @@ function draw(changed){
 }
 // Runs after each screen is drawn: bottom tabs, the shrinking header, and the bars, rings and numbers that fill up.
 function afterDraw(changed){
-  document.body.classList.toggle('has-tabs',!!$('.tabbar'));
+  document.body.classList.toggle('has-tabs',!!$('.tabbar'));document.body.classList.toggle('has-capbar',!!$('.capbar'));
   SHR=window.scrollY>40;var hd=$('header');if(hd)hd.classList.toggle('shrunk',SHR);
   var anim=changed&&!REDUCED,els=Array.prototype.slice.call(document.querySelectorAll('#app [data-w],#app [data-off]'));
   function apply(){els.forEach(function(el){if(el.hasAttribute('data-w'))el.style.width=el.getAttribute('data-w')+'%';else el.style.strokeDashoffset=el.getAttribute('data-off');});}
@@ -609,7 +653,7 @@ function afterDraw(changed){
   else{els.forEach(function(el){el.style.transition='none';});apply();void document.body.offsetWidth;els.forEach(function(el){el.style.transition='';});}
   document.querySelectorAll('#app [data-count]').forEach(function(el){if(REDUCED||!(anim||el.hasAttribute('data-force')))return;countUp(el);});
   var g=$('.grades .gb.on');if(g)try{g.scrollIntoView({block:'nearest',inline:'center'});}catch(e){}
-  syncBack();
+  fsSync();syncBack();
 }
 function countUp(el){
   var to=+el.getAttribute('data-count')||0,suf=el.getAttribute('data-suf')||'',t0=null,dur=to>20?900:650;
@@ -639,11 +683,14 @@ function finishRun(p,right,total,kind,o){
     if(p.history.length>40)p.history=p.history.slice(-40);
   }
   var kd=(p&&kidById(p.kid))||curKid()||{stickers:[]};kd.stickers=kd.stickers||[];
-  var s=null;
-  if(pct>=60){var left=STICKERS.filter(function(x){return kd.stickers.indexOf(x)<0;});if(left.length){s=(pct===100&&left.indexOf(STICKERS[8])>=0)?STICKERS[8]:left[Math.floor(Math.random()*left.length)];kd.stickers.push(s);kd.fresh=s;}}
+  // Stickers: an A (90%+) on the practice quiz, or the whole study pack reaching 100% ready (once per pack).
+  var s=null,why='';
+  if(kind==='quiz'&&pct>=90&&total>=5)why='a';
+  if(p&&p.kind!=='hw'&&!p.stk100){var RR=readiness(p);if(RR.started&&RR.pct>=100){p.stk100=true;why='100';}}
+  if(why){var left=STICKERS.filter(function(x){return kd.stickers.indexOf(x)<0;});if(left.length){s=(why==='100'&&left.indexOf(STICKERS[8])>=0)?STICKERS[8]:left[Math.floor(Math.random()*left.length)];kd.stickers.push(s);kd.fresh=s;}}
   if(p&&kind==='quiz')p.lastScore={right:right,total:total};
   save();
-  return {right:right,total:total,pct:pct,kind:kind,sticker:s,title:p?p.title:(o.title||''),kidName:kd.name||'',prevPct:prev&&prev.total?Math.round(prev.right/prev.total*100):null};
+  return {right:right,total:total,pct:pct,kind:kind,sticker:s,stkWhy:why,title:p?p.title:(o.title||''),kidName:kd.name||'',prevPct:prev&&prev.total?Math.round(prev.right/prev.total*100):null};
 }
 var KINDNAME={quiz:'Practice quiz',homework:'Homework check','out loud':'Out-loud quiz'};
 function reportHtml(r){
@@ -654,7 +701,8 @@ function reportHtml(r){
   var cnt=!r.counted;r.counted=true;
   h+='<div class="rscore"><b'+(cnt?' data-count="'+r.right+'" data-force':'')+'>'+r.right+'</b> of '+r.total+'<span>'+r.pct+'%</span></div><div class="rmsg">'+g[1]+'</div>';
   if(r.prevPct!=null){var d=r.pct-r.prevPct;h+='<div class="rdelta '+(d>=0?'up':'dn')+'">'+(d>0?'&#9650; Up '+d+' points since last time':(d===0?'Same as last time':'Last time: '+r.prevPct+'%. You can beat it!'))+'</div>';}
-  if(r.sticker)h+='<div class="newsticker"><span>'+r.sticker+'</span> New sticker for the sticker book!</div>';
+  if(r.sticker)h+='<div class="newsticker"><span>'+r.sticker+'</span> '+(r.stkWhy==='100'?'Study pack 100% ready! A new sticker for the sticker book!':'An A! New sticker for the sticker book!')+'</div>';
+  else if(r.kind==='quiz'&&r.pct<90&&r.total>=5)h+='<div class="small mute" style="margin-top:10px">Get an A (90% or more) to earn a sticker.</div>';
   return h+'</div>';
 }
 var KINDSHORT={quiz:'Quiz','out loud':'Aloud',homework:'HW'};
@@ -666,7 +714,7 @@ function histHtml(p){
 function stickerBook(p){
   var kd=kidById(p&&p.kid)||curKid()||{name:'',stickers:[]},own=kd.stickers||[],fr=kd.fresh;
   if(fr){delete kd.fresh;save();}
-  return '<div class="card"><h2>'+(kd.name?esc(kd.name)+'\'s sticker book':'Sticker book')+'</h2><div class="small mute">Score 60% or more on a quiz to earn a sticker. '+own.length+' of '+STICKERS.length+' collected.</div><div class="stk">'+STICKERS.map(function(x,i){var g=own.indexOf(x)>=0;return '<div class="'+(g?'got':'')+(g&&x===fr?' fresh':'')+'" style="--r:'+((i%5)*3-6)+'deg">'+(g?x:'?')+'</div>';}).join('')+'</div></div>';
+  return '<div class="card"><h2>'+(kd.name?esc(kd.name)+'\'s sticker book':'Sticker book')+'</h2><div class="small mute">Earn a sticker with an A (90% or more) on the practice quiz, or by getting a study pack to 100% ready. '+own.length+' of '+STICKERS.length+' collected.</div><div class="stk">'+STICKERS.map(function(x,i){var g=own.indexOf(x)>=0;return '<div class="'+(g?'got':'')+(g&&x===fr?' fresh':'')+'" style="--r:'+((i%5)*3-6)+'deg">'+(g?x:'?')+'</div>';}).join('')+'</div></div>';
 }
 function dotsHtml(T){var h='<div class="dots">';for(var i=0;i<T.list.length;i++){h+='<i class="'+(T.marks&&T.marks[i]?T.marks[i]:(i===T.i?'cur':''))+'"></i>';}return h+'</div>';}
 var GEAR='<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gearg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f26b6b"/><stop offset=".35" stop-color="#f5b23d"/><stop offset=".65" stop-color="#1fa99a"/><stop offset="1" stop-color="#5b5fd6"/></linearGradient></defs><path fill="url(#gearg)" fill-rule="evenodd" d="M10.3 1.5h3.4l.5 2.6c.7.2 1.4.5 2 .9l2.2-1.5 2.4 2.4-1.5 2.2c.4.6.7 1.3.9 2l2.6.5v3.4l-2.6.5c-.2.7-.5 1.4-.9 2l1.5 2.2-2.4 2.4-2.2-1.5c-.6.4-1.3.7-2 .9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.4-.5-2-.9l-2.2 1.5-2.4-2.4 1.5-2.2c-.4-.6-.7-1.3-.9-2l-2.6-.5v-3.4l2.6-.5c.2-.7.5-1.4.9-2L3.2 5.9l2.4-2.4 2.2 1.5c.6-.4 1.3-.7 2-.9zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/></svg>';
@@ -716,7 +764,9 @@ function vNew(){
   h+='<div class="hwtip"><b>'+ic('check')+' Finished homework? Add it too.</b> If a page has your child\'s answers on it, Kennari marks them, and the ones they missed become practice. Tip: cover your child\'s name first.</div>';
   h+='<div class="row" style="margin-top:10px"><button class="btn sec" data-act="cam">'+ic('camera')+'Take photo</button><button class="btn sec" data-act="gal">'+ic('image')+'From gallery</button></div>';
   h+='<div class="thumbs">'+draft.pages.map(function(p,i){return '<div>'+(/^data:image\/hei/.test(p)?'<span class="heic">'+ic('image')+'Page '+(i+1)+'</span>':'<img alt="Page '+(i+1)+'" src="'+p+'">')+'<button data-act="rmpage" data-i="'+i+'" aria-label="Remove page '+(i+1)+'">&times;</button></div>';}).join('')+'</div></div>';
-  h+='<button class="btn" data-act="build"'+(draft.pages.length?'':' disabled')+'>'+(ap?'Add to the pack':'Build study pack')+'</button>';
+  var np=draft.pages.length;
+  if(np)h+='<div class="capbar"><div class="in"><button class="btn sec cb1" data-act="cam">'+ic('camera')+(np>=12?'Full':'Next page')+'</button><button class="btn sec cb2" data-act="gal" aria-label="From gallery">'+ic('image')+'</button><button class="btn cb3" data-act="build">'+(ap?'Add':'Build')+' ('+np+')</button></div></div>';
+  else h+='<button class="btn" data-act="build" disabled>'+(ap?'Add to the pack':'Build study pack')+'</button>';
   h+='<p class="small mute center">'+(ap?'Uses one free scan. ':'')+'Photos are sent only to make the pack and are not saved.'+(st.coachLang==='es'?' Parent Coach will be in Spanish.':'')+'</p>';
   return h;
 }
@@ -831,8 +881,10 @@ function stepsBox(st,label){return (st&&st.length)?'<div class="stepsbox"><b>'+(
 function exHtml(p){
   var ex=p.examples||[];if(!ex.length)return '';
   V.ex=V.ex||{};
-  var h='<div class="card"><h2>Work it through together</h2><p class="small mute" style="margin-top:0">Problems from the pages, solved one step at a time the way your child\'s class does them. Show a step, say the yellow note, and let your child try before you show the next one.</p>';
-  ex.forEach(function(x,i){
+  var N=ex.length,cur=Math.max(0,Math.min(N-1,V.exI||0));V.exI=cur;
+  var h='<div class="card"><h2>Work it through together</h2><p class="small mute" style="margin-top:0">Solved one step at a time the way your child\'s class does it. Show a step, say the yellow note, let your child try the next.</p>';
+  if(N>1)h+='<div class="exnav"><b>Problem '+(cur+1)+' of '+N+'</b><div class="pg"><button data-act="exgo" data-d="-1" aria-label="Previous problem"'+(cur?'':' disabled')+'>'+ic('chevl')+'</button><button data-act="exgo" data-d="1" aria-label="Next problem"'+(cur<N-1?'':' disabled')+'>'+ic('chevr')+'</button></div></div>';
+  ex.forEach(function(x,i){if(i!==cur)return;
     var n=Math.min(V.ex[i]||0,x.steps.length),all=x.steps.length,tp=fuzzyTopic(p,x.topic),hasCards=tp&&(p.cards||[]).some(function(c){return c.topic===tp;});
     h+='<div class="wx"><div class="wxp">'+esc(x.problem)+(x.check?' <span class="chk">CHECK THIS</span>':'')+'</div>'+(x.topic?'<div class="small mute">'+esc(x.topic)+'</div>':'');
     if(n)h+='<ol class="wxs">'+x.steps.slice(0,n).map(function(st){return '<li><div class="w">'+esc(st.write)+'</div>'+(st.say?'<div class="say">Say: &ldquo;'+esc(st.say)+'&rdquo;</div>':'')+'</li>';}).join('')+'</ol>';
@@ -842,13 +894,18 @@ function exHtml(p){
   });
   return h+'</div>';
 }
+// A Parent Coach section that folds shut so a long pack is not one long scroll. Tap the title to open it.
+function fold(key,title,count,body){
+  V.open=V.open||{};var on=!!V.open[key];
+  return '<div class="card fold'+(on?' on':'')+'"><button class="foldh" data-act="fold" data-k="'+key+'" aria-expanded="'+on+'"><h2>'+title+'</h2>'+(count?'<span class="cnt">'+count+'</span>':'')+ic('chevr')+'</button>'+(on?'<div class="foldb">'+body+'</div>':'')+'</div>';
+}
 function tCoach(p){
-  var b=p.brief||{},h=pendingHwCard(p)+readyCard(p)+exHtml(p)+planCard(p)+weakCard(p);
-  if((b.whatToKnow||[]).length)h+='<div class="card"><h2>What the test likely covers</h2><ul>'+b.whatToKnow.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
-  if((b.explainItSimply||[]).length){h+='<div class="card"><h2>Say it like this</h2>';b.explainItSimply.forEach(function(e){h+='<div style="margin:10px 0"><b>'+esc(e.concept)+'</b><div class="say">&ldquo;'+esc(e.say)+'&rdquo;</div>'+(e.example?'<div class="small mute">Example: '+esc(e.example)+'</div>':'')+'</div>';});h+='</div>';}
-  if((p.taught||[]).length){h+='<div class="card"><h2>How you learned it vs. how it is taught now</h2>';p.taught.forEach(function(t){h+='<div class="vs">'+(t.topic?'<div class="t">'+esc(t.topic)+'</div>':'')+'<div class="then"><span class="lab">The way you probably learned it</span>'+esc(t.oldWay)+'</div><div class="now"><span class="lab">The way it is taught now</span>'+esc(t.newWay)+'</div>'+(t.tip?'<div class="tip">Bridge: '+esc(t.tip)+'</div>':'')+'</div>';});h+='</div>';}
-  else if(b.howSchoolsTeachIt)h+='<div class="card"><h2>The way it may be taught now</h2><p style="margin:0">'+esc(b.howSchoolsTeachIt)+'</p></div>';
-  if((b.commonMistakes||[]).length)h+='<div class="card"><h2>Mistakes kids often make</h2><ul>'+b.commonMistakes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
+  var b=p.brief||{},h=pendingHwCard(p)+readyCard(p)+planCard(p)+weakCard(p)+exHtml(p),x;
+  if((b.explainItSimply||[]).length){x='';b.explainItSimply.forEach(function(e){x+='<div style="margin:10px 0"><b>'+esc(e.concept)+'</b><div class="say">&ldquo;'+esc(e.say)+'&rdquo;</div>'+(e.example?'<div class="small mute">Example: '+esc(e.example)+'</div>':'')+'</div>';});h+=fold('say','Say it like this',b.explainItSimply.length,x);}
+  if((b.whatToKnow||[]).length)h+=fold('know','What the test likely covers',b.whatToKnow.length,'<ul style="margin:0">'+b.whatToKnow.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>');
+  if((p.taught||[]).length){x='';p.taught.forEach(function(t){x+='<div class="vs">'+(t.topic?'<div class="t">'+esc(t.topic)+'</div>':'')+'<div class="then"><span class="lab">The way you probably learned it</span>'+esc(t.oldWay)+'</div><div class="now"><span class="lab">The way it is taught now</span>'+esc(t.newWay)+'</div>'+(t.tip?'<div class="tip">Bridge: '+esc(t.tip)+'</div>':'')+'</div>';});h+=fold('taught','How it is taught now',p.taught.length,x);}
+  else if(b.howSchoolsTeachIt)h+=fold('taught','How it may be taught now',0,'<p style="margin:0">'+esc(b.howSchoolsTeachIt)+'</p>');
+  if((b.commonMistakes||[]).length)h+=fold('mist','Mistakes kids often make',b.commonMistakes.length,'<ul style="margin:0">'+b.commonMistakes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>');
   h+='<button class="btn" data-act="drill">Quiz your child out loud</button><button class="btn sec" data-act="addpages" style="margin-top:12px">'+ic('plus')+'Add pages or finished homework</button>';
   h+='<button class="linkbtn" data-act="report" data-k="pack" style="margin-top:8px">'+ic('flag')+'Report a problem with this pack</button>';
   h+='<div class="row" style="margin-top:12px">'+((p.guide||[]).length||(p.examples||[]).length?'<button class="btn sec" data-act="printguide">'+ic('print')+'Study guide</button>':'')+((p.quiz||[]).length?'<button class="btn sec" data-act="printquiz">'+ic('print')+'Quiz</button>':'')+'</div>';
@@ -876,13 +933,14 @@ function ensureFc(p){
   if(V.fc.i>=V.fc.order.length)V.fc.i=Math.max(0,V.fc.order.length-1);
   return V.fc;
 }
+function labelBack(c){var b=String(c.back||''),s=String(c.source||'').trim().replace(/^["'\u201c]+|["'\u201d.,!?]+$/g,'');if(s&&s.split(/\s+/).length<=3&&/\b(spelling|vocabulary|vocab|sight|word ?list|long [aeiou]|short [aeiou])\b.*\bwords?\b|\b(spelling|vocabulary|sight) words?\b/i.test(b)&&b.toLowerCase().indexOf(s.toLowerCase())<0)return s;return b;}
 function cardHtml(c,flipped,o){
-  o=o||{};function sz(t){return t.length>110?' l':(t.length>55?' m':'');}var fcl=sz(c.front),bcl=sz(c.back);
+  o=o||{};c=Object.assign({},c,{back:labelBack(c)});function sz(t){return t.length>110?' l':(t.length>55?' m':'');}var fcl=sz(c.front),bcl=sz(c.back);
   return '<div class="deck"><div class="fc'+(flipped?' flip':'')+'" data-act="fcflip" role="button" tabindex="0" aria-label="Flash card. '+(flipped?'Answer: '+esc(c.back):'Question: '+esc(c.front))+'. Press to flip.">'+'<div class="fc-in">'
-   +'<div class="face front'+fcl+'"><span class="lab">QUESTION</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.front)+'</div>'+(c.hint&&!o.drill?'<div class="fhint" id="fchint"><b>Hint:</b> '+esc(c.hint)+'</div>':'')+(o.speak?'<button class="rd" data-act="speak" data-t="'+esc(c.front)+'">'+ic('speaker')+'Read aloud</button>':'')+'<span class="tap" aria-hidden="true">Tap to flip</span></div>'
+   +'<div class="face front'+fcl+'"><span class="lab">QUESTION</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.front)+'</div>'+(c.hint&&!o.drill&&!o.fs?'<div class="fhint" id="fchint"><b>Hint:</b> '+esc(c.hint)+'</div>':'')+(o.speak?'<button class="rd" data-act="speak" data-t="'+esc(c.front)+'">'+ic('speaker')+'Read aloud</button>':'')+'<span class="tap" aria-hidden="true">Tap to flip</span></div>'
    +'<div class="face back'+(c.steps&&c.steps.length?' l':bcl)+'"><span class="lab">ANSWER</span>'+(c.check?'<span class="chk badge">CHECK THIS</span>':'')+'<div class="txt">'+esc(c.back)+'</div>'+stepsHtml(c.steps)
    +(c.hint&&!(c.steps&&c.steps.length)?'<div class="sub">'+(o.drill?'If they are stuck: ':'Hint: ')+esc(c.hint)+'</div>':'')
-   +(c.source?'<div class="srcline">From the page: &ldquo;'+esc(c.source)+'&rdquo;</div>':'')+'</div></div></div></div>';
+   +'</div></div></div></div>';
 }
 function tCards(p){
   var cards=p.cards||[];
@@ -892,12 +950,31 @@ function tCards(p){
   h+=cardHtml(c,false);
   h+='<div class="row"><button class="btn sec" data-act="fcprev">'+ic('chevl')+'Back</button><button class="btn sec" data-act="fcnext">Next'+ic('chevr','r')+'</button></div>';
   h+='<div class="small mute center" style="margin:10px 0">Tap the card to flip it. Swipe to change cards.</div>';
+  h+='<button class="btn sec" data-act="fsopen" style="margin-bottom:12px">'+ic('expand')+'Full screen (great sideways)</button>';
   h+='<div class="row"><button class="btn sec" data-act="fcshuffle">'+ic('shuffle')+'Shuffle</button>'+(c.hint?'<button class="btn sec" data-act="fchint">'+ic('bulb')+'Hint</button>':'')+'</div>';
   h+='<div class="row" style="margin-top:12px"><button class="btn sec" data-act="editcard" data-id="'+esc(c.id)+'">'+ic('edit')+'Edit card</button><button class="btn sec" data-act="delcard" data-id="'+esc(c.id)+'">'+ic('trash')+'Delete card</button></div>';
   h+='<button class="btn" data-act="drill" style="margin-top:14px">Quiz your child out loud</button>';
   h+='<button class="linkbtn" data-act="report" data-k="card" data-id="'+esc(c.id)+'">'+ic('flag')+'Report a problem with this card</button>';
   return h;
 }
+
+// Full-screen flash cards: drawn outside #app so it covers the header and tab bar. Turning the phone sideways on the Cards tab opens it.
+function fsHtml(p){
+  var cards=p.cards||[],F=ensureFc(p),c=cards.filter(function(x){return x.id===F.order[F.i];})[0];if(!c)return '';
+  return '<div class="fsbar"><span aria-live="polite">Card '+(F.i+1)+' of '+F.order.length+'</span><div><button class="fsx" data-act="fcshuffle">'+ic('shuffle')+'Shuffle</button><button class="fsx" data-act="fsclose">'+ic('shrink')+'Done</button></div></div>'
+   +'<div class="fsmain"><button class="fsnv" data-act="fcprev" aria-label="Previous card">'+ic('chevl')+'</button>'+cardHtml(c,false,{fs:true})+'<button class="fsnv" data-act="fcnext" aria-label="Next card">'+ic('chevr')+'</button></div>';
+}
+function nativeFs(on){try{var d=document.documentElement,r;if(on){var rq=d.requestFullscreen||d.webkitRequestFullscreen;if(rq&&!document.fullscreenElement){r=rq.call(d,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){});}}else if(document.fullscreenElement&&document.exitFullscreen){r=document.exitFullscreen();if(r&&r.catch)r.catch(function(){});}}catch(e){}}
+function fsSync(){
+  var el=$('#fcfs'),p=V.name==='pack'&&V.tab==='cards'&&V.fcFull&&getPack(V.id);
+  if(!p||!(p.cards||[]).length){if(el){el.parentNode.removeChild(el);document.body.classList.remove('fsopen');nativeFs(false);}if(V.fcFull&&!p)V.fcFull=false;return;}
+  if(!el){el=document.createElement('div');el.id='fcfs';el.setAttribute('role','dialog');el.setAttribute('aria-label','Flash cards, full screen');document.body.appendChild(el);document.body.classList.add('fsopen');nativeFs(true);}
+  el.innerHTML=fsHtml(p);
+}
+function openFs(auto){var p=V.name==='pack'&&getPack(V.id);if(!p||!(p.cards||[]).length)return;V.tab='cards';V.fcFull=true;V.fcAuto=!!auto;buzz('light');render();}
+function closeFs(){if(!V.fcFull)return;V.fcFull=false;V.fcAuto=false;render();}
+(function(){try{var mq=window.matchMedia('(orientation: landscape) and (max-height: 540px)');var f=function(){if(V.name!=='pack'||V.tab!=='cards')return;if(mq.matches&&!V.fcFull)openFs(true);else if(!mq.matches&&V.fcFull&&V.fcAuto)closeFs();};if(mq.addEventListener)mq.addEventListener('change',f);else if(mq.addListener)mq.addListener(f);}catch(e){}})();
+document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&V.fcFull&&!V.fcAuto&&$('#fcfs')){/* left system full screen; keep the card view */}});
 
 /* ---------- study guide ---------- */
 var PENS=[['y','Yellow'],['g','Green'],['p','Pink'],['s','Strike out'],['e','Eraser']];
@@ -918,8 +995,15 @@ function tGuide(p){
 
 function tQuiz(p){
   var n=(p.quiz||[]).length;
-  var h='<div class="card"><h2>Practice quiz</h2><p class="mute" style="margin-top:0">'+n+' question'+(n===1?'':'s')+' ready. Tap the answers, collect stars, earn stickers. Missed ones go to Weak spots.</p><button class="btn" data-act="take"'+(n?'':' disabled')+'>Start quiz</button>'+(n?'<button class="btn sec" data-act="printquiz" style="margin-top:10px">'+ic('print')+'Print it instead</button>':'')+'</div>';
+  var h='<div class="card"><h2>Practice quiz</h2><p class="mute" style="margin-top:0">'+n+' question'+(n===1?'':'s')+' ready. Tap the answers and collect stars. An A earns a sticker. Missed ones go to Weak spots.</p>'+qlenHtml(p)+'<button class="btn" data-act="take"'+(n?'':' disabled')+'>Start quiz</button>'+(n?'<button class="btn sec" data-act="printquiz" style="margin-top:10px">'+ic('print')+'Print it instead</button>':'')+'</div>';
   return h+histHtml(p)+stickerBook(p);
+}
+var QLENS=[10,15,20];
+function quizLen(p){var n=(p.quiz||[]).length,v=p.qLen;if(v==='all')return n;return Math.min(n,+v||15);}
+function qlenHtml(p){
+  var n=(p.quiz||[]).length;if(n<=10)return '';
+  var opts=QLENS.filter(function(x){return x<n;}).map(String).concat(['all']),cur=String(p.qLen||15);if(cur!=='all'&&+cur>=n)cur='all';if(opts.indexOf(cur)<0)cur=opts[opts.length-1];
+  return '<div class="qlen"><label style="margin:0 0 6px">Questions per quiz</label><div class="seg" role="group" aria-label="Questions per quiz">'+opts.map(function(o){var on=o===cur;return '<button class="'+(on?'on':'')+'" data-act="qlen" data-n="'+o+'" aria-pressed="'+on+'">'+(o==='all'?'All '+n:o)+'</button>';}).join('')+'</div></div>';
 }
 
 /* ---------- test plan (follows readiness) ---------- */
@@ -1034,7 +1118,7 @@ function grade(good){
 /* ---------- on-screen practice quiz (child taps) ---------- */
 function startTake(p){
   if(!p||!(p.quiz||[]).length)return;
-  var list=shuffle(p.quiz).sort(function(x,y){return (y.missed?1:0)-(x.missed?1:0);}).slice(0,12);
+  var list=shuffle(p.quiz).sort(function(x,y){return (y.missed?1:0)-(x.missed?1:0);}).slice(0,quizLen(p));
   // Answer choices are shuffled every time so the right answer is not always in the same spot.
   V={name:'take',id:p.id,tab:'quiz',take:{list:list,ch:list.map(function(q){return q.type==='mc'?shuffle(q.choices||[]):null;}),i:0,right:0,pick:null,marks:[],streak:0}};render();
 }
@@ -1052,7 +1136,7 @@ function vTake(){
   }else if(T.pick==null){h+='<p class="mute small">Have your child work it out on paper or say the answer, then reveal it.</p><button class="btn sec" data-act="pickshort">Show answer</button>';}
   else{h+='<div class="say"><b>'+esc(q.answer)+'</b></div>'+stepsBox(q.steps)+'<div class="row" style="margin-top:10px"><button class="btn bad" data-act="shortmiss">Missed</button><button class="btn good" data-act="shortgot">Got it</button></div>';}
   if(T.pick!=null)h+='<button class="linkbtn" data-act="report" data-k="quiz">'+ic('flag')+'Report this question</button>';
-  if(T.pick!=null&&q.type==='mc'&&ch){var ok=T.pick>=0&&ch[T.pick]===q.answer;h+='<div class="say" role="status">'+(ok?'<b style="color:var(--good)">'+PRAISE[T.i%PRAISE.length]+'</b> ':'<b style="color:var(--bad)">Not quite.</b> Answer: '+esc(q.answer)+'. ')+esc(q.why)+'</div>'+stepsBox(q.steps)+(q.source?'<div class="src">From the page: &ldquo;'+esc(q.source)+'&rdquo;</div>':'')+'<button class="btn" data-act="nextq" style="margin-top:10px">'+(T.i+1>=T.list.length?'See my report card':'Next')+'</button>';}
+  if(T.pick!=null&&q.type==='mc'&&ch){var ok=T.pick>=0&&ch[T.pick]===q.answer;h+='<div class="say" role="status">'+(ok?'<b style="color:var(--good)">'+PRAISE[T.i%PRAISE.length]+'</b> ':'<b style="color:var(--bad)">Not quite.</b> Answer: '+esc(q.answer)+'. ')+esc(q.why)+'</div>'+stepsBox(q.steps)+'<button class="btn" data-act="nextq" style="margin-top:10px">'+(T.i+1>=T.list.length?'See my report card':'Next')+'</button>';}
   else if(T.pick!=null&&q.why){h+='<div class="say">'+esc(q.why)+'</div>';}
   h+='</div>';return h;
 }
@@ -1143,7 +1227,7 @@ async function addFiles(files){
     }
   }
   if(bad)toast(bad===1?'One photo could not be opened. Try taking it again with the camera.':bad+' photos could not be opened. Try taking them again with the camera.');
-  syncDraftFields();if(V.name==='new')render();
+  syncDraftFields();if(V.name==='new'){rerenderKeep();var th=$('.thumbs');if(th)try{th.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}
 }
 // In the Android app: the native camera and photo picker (they open reliably, and turn HEIC into JPEG on the phone).
 function camPlugin(){return plug('Camera');}
@@ -1443,7 +1527,7 @@ async function printQuiz(p){
   if(!p||!(p.quiz||[]).length)return;
   var lib;try{lib=await loadJsPdf();}catch(e){toast('Printing is not available right now.');return;}
   toast('Making the printable quiz…');
-  var math=isMathPack(p),w=pdfWriter(lib,p.title),qs=shuffle(p.quiz).slice(0,15),key=[];
+  var math=isMathPack(p),w=pdfWriter(lib,p.title),qs=shuffle(p.quiz).slice(0,quizLen(p)),key=[];
   w.text(p.title,18,'bold');w.gap(4);
   w.text('Name: ______________________________     Date: ______________',11);w.gap(6);
   if(math)w.text('Show your work in the box under each problem.',10,'italic',0,{color:[110,110,110]});
@@ -1501,6 +1585,7 @@ var tourOpen=false;
 function goBack(){
   if(SH){closeSheet(null);return true;}
   if(tourOpen){closeTour();return true;}
+  if(V.fcFull){closeFs();return true;}
   if(V.name==='home')return false;
   if(V.name==='busy'){stopBuild();return true;}
   if(V.name==='hw'){leaveHw();return true;}
@@ -1571,6 +1656,9 @@ document.addEventListener('click',async function(e){
   else if(a==='more')more();
   else if(a==='printquiz')printQuiz(p);
   else if(a==='printguide')printGuide(p);
+  else if(a==='exgo'){V.exI=(V.exI||0)+(+b.getAttribute('data-d'));buzz('light');rerenderKeep();}
+  else if(a==='fold'){V.open=V.open||{};var fk=b.getAttribute('data-k');V.open[fk]=!V.open[fk];buzz('light');rerenderKeep();}
+  else if(a==='qlen'){if(p){var qn=b.getAttribute('data-n');p.qLen=qn==='all'?'all':+qn;save();buzz('light');rerenderKeep();}}
   else if(a==='exnext'){var xi=+b.getAttribute('data-i');V.ex=V.ex||{};V.ex[xi]=(V.ex[xi]||0)+1;rerenderKeep();}
   else if(a==='exall'){var xa=+b.getAttribute('data-i');V.ex=V.ex||{};V.ex[xa]=99;rerenderKeep();}
   else if(a==='exreset'){V.ex=V.ex||{};V.ex[+b.getAttribute('data-i')]=0;rerenderKeep();}
@@ -1616,7 +1704,7 @@ var IC={
 };
 var TOUR=[
  {t:'Snap the pages',d:'Photograph the workbook or textbook pages your child is being tested on. Good light, whole page in view.',i:'cam'},
- {t:'Get a plan you can teach from',d:'Kennari writes a Parent Coach in plain language, plus flash cards, a study guide and a practice quiz. Every card shows the line it came from.',i:'book'},
+ {t:'Get a plan you can teach from',d:'Kennari writes a Parent Coach in plain language, plus flash cards, a study guide and a practice quiz. Anything Kennari is unsure of is marked CHECK THIS.',i:'book'},
  {t:'Quiz out loud',d:'You read the question, peek at the answer, then tap Got it or Missed it. Your child never needs a screen. Misses come back sooner.',i:'talk'},
  {t:'Count down to the test',d:'Add the test date for short daily sessions and a reminder. Finished homework? Scan it with the pages and Kennari marks it. Add more pages to a pack any time.',i:'cal'}
 ];
@@ -1672,11 +1760,13 @@ document.addEventListener('click',function(e){
   else if(a==='replaytour')showTour();
 });
 
-function fcMove(d){var p=getPack(V.id),F=ensureFc(p),n=F.order.length;if(n<2)return;buzz('light');F.i=(F.i+d+n)%n;render();var f=$('.fc');if(f&&document.activeElement&&document.activeElement.tagName==='BODY')f.focus();}
+function fcMove(d){var p=getPack(V.id),F=ensureFc(p),n=F.order.length;if(n<2)return;buzz('light');F.i=(F.i+d+n)%n;render();var f=$('#fcfs .fc')||$('.fc');if(f&&document.activeElement&&document.activeElement.tagName==='BODY')f.focus();}
 document.addEventListener('click',function(e){
   if(SH)return;
   var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');
   if(a==='fcflip'){if(e.target.closest('[data-act="speak"]'))return;if(V.name==='drill'){revealDrill();}else{buzz('light');b.classList.toggle('flip');var c=getPack(V.id).cards.filter(function(x){return x.id===V.fc.order[V.fc.i];})[0];if(c)b.setAttribute('aria-label','Flash card. '+(b.classList.contains('flip')?'Answer: '+c.back:'Question: '+c.front)+'. Press to flip.');}}
+  else if(a==='fsopen')openFs(false);
+  else if(a==='fsclose')closeFs();
   else if(a==='fcnext')fcMove(1);
   else if(a==='fcprev')fcMove(-1);
   else if(a==='fcshuffle'){var p=getPack(V.id),F=ensureFc(p);F.order=shuffle(F.order);F.i=0;render();toast('Shuffled.');}
