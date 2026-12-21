@@ -21,8 +21,9 @@ GLOBAL_DAILY_CAP = "400"
 # Per network address limits, so one person cannot use up the daily cap with made-up install IDs
 IP_PER_MINUTE = "6"
 IP_PER_DAY = "60"
-# The Android app (https://localhost) and the web version on GitHub Pages may call this. Add more origins comma separated if needed.
-ALLOWED_ORIGINS = "https://localhost,https://twinravensdigital.github.io"
+# The Android app (https://localhost), the iPhone app (capacitor://localhost) and the web version on GitHub Pages may call this.
+# Add more origins comma separated if needed.
+ALLOWED_ORIGINS = "https://localhost,capacitor://localhost,https://twinravensdigital.github.io"
 
 [[durable_objects.bindings]]
 name = "USAGE"

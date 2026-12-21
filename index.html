@@ -447,6 +447,8 @@ function hnum(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;r
 /* ---------- native (Capacitor) helpers ---------- */
 var CAP=window.Capacitor;
 var isNative=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+// iPhone app (App Store) vs Android app (Google Play). Store wording, subscription links and promo codes follow this.
+var isIOS=!!(isNative&&CAP.getPlatform&&CAP.getPlatform()==='ios');
 function plug(n){try{return isNative&&CAP.Plugins?CAP.Plugins[n]||null:null;}catch(e){return null;}}
 
 /* ---------- storage (phone only) ---------- */
@@ -1214,7 +1216,7 @@ function subCard(){
   else if(SUB.plan==='none')t=SUB.reason==='trial_ended'?'<b>Your free trial has ended.</b> Every pack you made stays open, free.':'A subscription is needed to scan pages.';
   else t='$3.99 a month or $29.99 a year after the 3-day free trial.';
   var on=SUB.subscribed||SUB.plan==='sub';
-  return '<div class="card"><h2>Subscription</h2><p style="margin-top:0">'+t+'</p>'+(on?'<button class="btn sec" data-act="managesub">Manage in Google Play</button>':'<button class="btn" data-act="subscribe">See plans</button>')
+  return '<div class="card"><h2>Subscription</h2><p style="margin-top:0">'+t+'</p>'+(on?'<button class="btn sec" data-act="managesub">Manage in '+(isIOS?'App Store':'Google Play')+'</button>':'<button class="btn" data-act="subscribe">See plans</button>')
     +'<button class="linkbtn" data-act="restoresub" style="margin-top:6px">Restore purchases</button><div class="small mute" style="margin-top:8px">Support ID: '+esc(installId().slice(0,13))+'</div></div>';
 }
 function vSettings(){
@@ -1285,10 +1287,11 @@ function syncDraftFields(){var a=$('#dsub'),b=$('#dgr'),c=$('#ddt'),d=$('#dnt');
  * No sign-in. The free trial follows a one-way hash of the phone's id (the same after a reinstall). Subscriptions are bought
  * through Google Play with RevenueCat (its anonymous id). Both ids go to the worker on every request, and the worker decides.
  * There is no paywall on first open: it only appears when a scan needs a subscription, or when the parent taps Subscribe. */
-var RC_KEY=String(window.KENNARI_RC_KEY||''),RC_ON=isNative&&/^goog_/.test(RC_KEY),ENT='kennari_pro',RC_OK=false;
+var RC_KEY=String(window.KENNARI_RC_KEY||''),RC_ON=isNative&&(isIOS?/^appl_/:/^goog_/).test(RC_KEY),ENT='kennari_pro',RC_OK=false;
 var SUB={rcId:'',dev:'',subscribed:false,plan:'',left:null,cap:null,endsAt:0,now:0,at:0,reason:'',days:3};
 var TERMS_URL='https://twinravensdigital.com/kennari-privacy.html#terms',PRIVACY_URL='https://twinravensdigital.com/kennari-privacy.html';
 var PLAY_SUBS='https://play.google.com/store/account/subscriptions?package=com.twinravensdigital.kennari';
+var APPLE_SUBS='https://apps.apple.com/account/subscriptions';
 function timeout(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'));},ms);})]);}
 function entOn(info){return !!(info&&info.entitlements&&info.entitlements.active&&info.entitlements.active[ENT]);}
 async function rcConfigure(){var P=plug('Purchases');if(RC_OK)return true;if(!RC_ON||!P)return false;await timeout(P.configure({apiKey:RC_KEY}),8000);RC_OK=true;return true;}
@@ -1329,7 +1332,7 @@ async function showPaywall(reason){
   document.body.appendChild(PW);syncBack();
   var chosen=null,loading=true,failed=false,tries=0;
   function err(m){var e=$('#pwerr');if(e)e.textContent=m||'';}
-  function fine(p){var f=$('#pwfine');if(!f)return;f.innerHTML='Renews automatically at the price shown until you cancel. Cancel any time in Google Play, under Subscriptions, at least 24 hours before the period ends. Payment is charged to your Google Play account. Fair use: up to 40 scans and 60 practice sets a month.<br><a href="'+TERMS_URL+'" target="_blank" rel="noopener">Terms</a> &middot; <a href="'+PRIVACY_URL+'" target="_blank" rel="noopener">Privacy</a>';}
+  function fine(p){var f=$('#pwfine');if(!f)return;f.innerHTML=(isIOS?'Payment is charged to your Apple Account when you confirm the purchase (after the free trial, if one is shown). The subscription renews automatically at the price shown unless you cancel at least 24 hours before the period ends. Manage or cancel any time in your Apple Account settings, under Subscriptions.':'Renews automatically at the price shown until you cancel. Cancel any time in Google Play, under Subscriptions, at least 24 hours before the period ends. Payment is charged to your Google Play account.')+' Fair use: up to 40 scans and 60 practice sets a month.<br><a href="'+TERMS_URL+'" target="_blank" rel="noopener">Terms</a> &middot; <a href="'+PRIVACY_URL+'" target="_blank" rel="noopener">Privacy</a>';}
   fine();
   async function load(){
     var box=$('#pwplans'),go=$('#pwgo');if(!box||!go)return;loading=true;failed=false;chosen=null;
@@ -1352,18 +1355,18 @@ async function showPaywall(reason){
       go.textContent='Subscribe';
     }catch(e){
       if(++tries<3){setTimeout(load,1500);return;} // Google Play billing can be slow right after install
-      loading=false;failed=true;box.innerHTML='<div class="pwload"><b>Prices could not load.</b><br>Check your internet and that Google Play is signed in.</div>';go.textContent='Try again';
+      loading=false;failed=true;box.innerHTML='<div class="pwload"><b>Prices could not load.</b><br>Check your internet and that '+(isIOS?'you are signed in to the App Store':'Google Play is signed in')+'.</div>';go.textContent='Try again';
     }
   }
   PW.addEventListener('click',async function(e){
     var t=e.target.closest('[data-pw],#pwgo');if(!t)return;var k=t.getAttribute('data-pw');
     if(k==='close'){if(!PWBUSY)closePaywall();return;}
-    if(k==='redeem'){window.open('https://play.google.com/redeem','_blank');return;}
+    if(k==='redeem'){if(isIOS){try{await rcConfigure();await plug('Purchases').presentCodeRedemptionSheet();}catch(x){window.open('https://apps.apple.com/redeem','_blank');}return;}window.open('https://play.google.com/redeem','_blank');return;}
     if(PWBUSY)return;
     if(k==='restore'){
       if(!RC_ON){err('Subscriptions are not set up in this build yet.');return;}
       PWBUSY=true;err('Checking\u2026');
-      try{await rcConfigure();var r=await timeout(plug('Purchases').restorePurchases(),15000);if(setSubscribed(r&&r.customerInfo)){toast('Your subscription is back.');refreshUsage();}else err('No active Kennari subscription was found for this Google Play account.');}
+      try{await rcConfigure();var r=await timeout(plug('Purchases').restorePurchases(),15000);if(setSubscribed(r&&r.customerInfo)){toast('Your subscription is back.');refreshUsage();}else err('No active Kennari subscription was found for this '+(isIOS?'Apple Account':'Google Play account')+'.');}
       catch(x){err('Restore did not work. Try again.');}
       PWBUSY=false;return;
     }
@@ -1378,7 +1381,10 @@ async function showPaywall(reason){
   });
   load();
 }
-function manageSub(){window.open(PLAY_SUBS,'_blank');}
+function manageSub(){
+  if(isIOS){var P=plug('Purchases');(async function(){try{await rcConfigure();await timeout(P.showManageSubscriptions(),8000);}catch(e){window.open(APPLE_SUBS,'_blank');}})();return;}
+  window.open(PLAY_SUBS,'_blank');
+}
 
 /* ---------- network ---------- */
 function apiReady(){if(/yourname/.test(API)||!window.KENNARI_API){toast('Set your server address in config.js first.');return false;}return true;}
