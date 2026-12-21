@@ -121,6 +121,35 @@ jobs:
           echo "App Store Connect key looks good."
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
+      # Signs in to App Store Connect with the key the same way Xcode does, before the long build, and says plainly what is wrong.
+      - name: Check the App Store Connect key works
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/asc-check.js" <<'EOF'
+          const fs = require('fs'), crypto = require('crypto');
+          const kid = (process.env.ASC_KEY_ID || '').trim(), iss = (process.env.ASC_ISSUER_ID || '').trim();
+          const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+          const now = Math.floor(Date.now() / 1000);
+          const head = b64({ alg: 'ES256', kid, typ: 'JWT' }), body = b64({ iss, iat: now, exp: now + 600, aud: 'appstoreconnect-v1' });
+          const sig = crypto.sign('sha256', Buffer.from(head + '.' + body), { key: fs.readFileSync(process.env.ASC_KEY_PATH), dsaEncoding: 'ieee-p1363' }).toString('base64url');
+          const fail = (m) => { console.log('::error::' + m); process.exit(1); };
+          if (!/^[A-Z0-9]{10}$/.test(kid)) fail('ASC_KEY_ID should be the 10-character Key ID (capital letters and numbers). It is ' + kid.length + ' characters.');
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(iss)) fail('ASC_ISSUER_ID should look like 12345678-abcd-1234-abcd-123456789abc (the Issuer ID above the Team Keys list).');
+          (async () => {
+            const r = await fetch('https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=com.twinravensdigital.kennari', { headers: { Authorization: 'Bearer ' + head + '.' + body + '.' + sig } });
+            const t = await r.text();
+            if (r.status === 401) fail('Apple refused the key (401). Usually the Key ID, Issuer ID and .p8 file are not from the same key, the key was revoked, or it is an Individual key instead of a Team key. Make a new Team key with the Admin role and update ASC_KEY_ID and ASC_KEY_P8 together.');
+            if (r.status === 403) fail('Apple accepted the key but blocked it (403). Check that the key role is Admin, and that the newest agreements are accepted in App Store Connect (Business) and at developer.apple.com/account. Apple said: ' + t.slice(0, 300));
+            if (!r.ok) fail('App Store Connect answered ' + r.status + ': ' + t.slice(0, 300));
+            const n = (JSON.parse(t).data || []).length;
+            if (!n) fail('The key works, but no app with bundle ID com.twinravensdigital.kennari is in App Store Connect. Create the app record first.');
+            console.log('App Store Connect key works, and the Kennari app record was found.');
+          })().catch((e) => fail('Could not reach App Store Connect: ' + e.message));
+          EOF
+          node "$RUNNER_TEMP/asc-check.js"
+
       # The archive is built unsigned on purpose. Apple signs it in the next step with your team's cloud distribution
       # certificate, so the runs do not pile up throwaway development certificates on your account.
       - name: Build the app (archive)
