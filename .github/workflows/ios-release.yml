@@ -1,0 +1,192 @@
+name: iOS release (for the App Store / TestFlight)
+
+# Builds the iPhone app on one of GitHub's Macs with the latest Xcode, signs it in Apple's cloud and uploads it to
+# App Store Connect, where it shows up in TestFlight after Apple processes it (usually 5-30 minutes).
+# No Mac, certificates or provisioning profiles needed. Run it from the Actions tab.
+#
+# Before the first run:
+#   1. In App Store Connect, create the app (Apps > + > New App) with the bundle ID com.twinravensdigital.kennari.
+#      If that bundle ID is not in the list, add it first at developer.apple.com > Certificates, Identifiers & Profiles > Identifiers.
+#   2. In App Store Connect > Users and Access > Integrations > App Store Connect API, make a Team key with the Admin role
+#      (Admin is needed so Apple can make the distribution certificate in the cloud). Download the .p8 file (only once!).
+#   3. Add these repository secrets (Settings > Secrets and variables > Actions):
+#        APPLE_TEAM_ID    your 10-character team ID (developer.apple.com > Account > Membership details)
+#        ASC_KEY_ID       the key's Key ID (10 characters, shown next to the key)
+#        ASC_ISSUER_ID    the Issuer ID shown above the list of keys
+#        ASC_KEY_P8       open the .p8 file in Notepad and paste everything, including the BEGIN and END lines
+#        RC_IOS_KEY       RevenueCat public SDK key for the iOS app (starts with appl_). The build stops without it.
+#
+# Version: "1.0" by default (what the App Store shows). The build number goes up by itself on every run, which is
+# what Apple needs. Change the version only when you start a new App Store release (for example 1.1).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'App version shown in the App Store (keep the same until a new release)'
+        required: true
+        default: '1.0'
+      upload:
+        description: 'Upload to App Store Connect / TestFlight (off = only build the .ipa file)'
+        type: boolean
+        default: true
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    # GitHub's Xcode 27 Mac (Apple silicon), with the newest iOS SDK. Apple has required an iOS 26 SDK or newer since April 2026.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      APP_VERSION: ${{ inputs.version }}
+      ARCHIVE: ${{ runner.temp }}/Kennari.xcarchive
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the secrets are there
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          RC_IOS_KEY: ${{ secrets.RC_IOS_KEY }}
+        run: |
+          missing=""
+          for s in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 RC_IOS_KEY; do
+            [ -n "${!s}" ] || missing="$missing $s"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing (see the notes at the top of ios-release.yml)"; exit 1; fi
+          if ! echo "$APP_VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then echo "::error::Version must look like 1.0 or 1.0.1"; exit 1; fi
+
+      - name: Show Xcode and make sure the iOS platform is installed
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -q iphoneos || xcodebuild -downloadPlatform iOS
+          xcodebuild -showsdks | grep iphoneos
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install packages
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the web files for the app
+        env:
+          RC_IOS_KEY: ${{ secrets.RC_IOS_KEY }}
+          REQUIRE_RC_KEY: ios
+        run: node build-www.js
+
+      - name: Create and sync the iOS project (Swift Package Manager, no CocoaPods)
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Make the app icon from the Kennari logo
+        run: |
+          node make-assets.js
+          npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#eceef2'
+
+      - name: Permissions text, light mode, launch screen, privacy manifest, team ID
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: node patch-ios.js
+
+      - name: Save the App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          if echo "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_KEY_P8" > "$KEY"; else echo "$ASC_KEY_P8" | base64 --decode > "$KEY"; fi
+          grep -q "BEGIN PRIVATE KEY" "$KEY" || { echo "::error::ASC_KEY_P8 does not look like a .p8 key. Paste the whole file, including the BEGIN and END lines."; exit 1; }
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
+
+      # The archive is built unsigned on purpose. Apple signs it in the next step with your team's cloud distribution
+      # certificate, so the runs do not pile up throwaway development certificates on your account.
+      - name: Build the app (archive)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E --line-buffered '(error|warning: .*deprecated|\*\* ARCHIVE)' || true
+          test -d "$ARCHIVE/Products/Applications/App.app" || { echo "::error::The archive failed. Download the build-logs artifact for the full log."; exit 1; }
+
+      - name: Export options
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for dest in export upload; do
+            f="$RUNNER_TEMP/export-$dest.plist"
+            plutil -create xml1 "$f"
+            plutil -insert method -string app-store-connect "$f"
+            plutil -insert destination -string "$dest" "$f"
+            plutil -insert signingStyle -string automatic "$f"
+            plutil -insert teamID -string "$TEAM_ID" "$f"
+            plutil -insert uploadSymbols -bool YES "$f"
+            plutil -insert manageAppVersionAndBuildNumber -bool NO "$f"
+          done
+
+      - name: Sign for the App Store (.ipa)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/export-export.plist" \
+            -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -la "$RUNNER_TEMP/ipa"
+
+      - name: Upload to App Store Connect (TestFlight)
+        if: ${{ inputs.upload }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/export-upload.plist" \
+            -exportPath "$RUNNER_TEMP/upload" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "### Uploaded Kennari $APP_VERSION ($BUILD_NUMBER) to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+          echo "It appears in TestFlight once Apple finishes processing it (you get an email)." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: kennari-ios-${{ inputs.version }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v5
+        if: ${{ always() }}
+        with:
+          name: build-logs
+          path: |
+            ${{ runner.temp }}/archive.log
+            ~/Library/Logs/DistributionLogs*
+          if-no-files-found: ignore
+
+      - name: Remove the key file
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
