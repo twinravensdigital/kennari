@@ -101,8 +101,24 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         run: |
           KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
-          if echo "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_KEY_P8" > "$KEY"; else echo "$ASC_KEY_P8" | base64 --decode > "$KEY"; fi
-          grep -q "BEGIN PRIVATE KEY" "$KEY" || { echo "::error::ASC_KEY_P8 does not look like a .p8 key. Paste the whole file, including the BEGIN and END lines."; exit 1; }
+          # Accepts the whole .p8 file, the key without its BEGIN/END lines, or the file as base64.
+          RAW=$(printf '%s' "$ASC_KEY_P8" | tr -d '\r')
+          if printf '%s' "$RAW" | grep -q "PRIVATE KEY-----"; then
+            printf '%s\n' "$RAW" > "$KEY"
+          else
+            BODY=$(printf '%s' "$RAW" | tr -d ' \n\t')
+            if printf '%s' "$BODY" | base64 --decode 2>/dev/null | grep -q "PRIVATE KEY-----"; then
+              printf '%s' "$BODY" | base64 --decode > "$KEY"
+            else
+              { echo "-----BEGIN PRIVATE KEY-----"; printf '%s' "$BODY" | fold -w 64; echo; echo "-----END PRIVATE KEY-----"; } > "$KEY"
+            fi
+          fi
+          if ! openssl pkey -in "$KEY" -noout 2>/dev/null; then
+            echo "Secret length: $(printf '%s' "$RAW" | wc -c | tr -d ' ') characters (a real .p8 file is about 250)."
+            echo "::error::ASC_KEY_P8 is not a valid .p8 key. Open the AuthKey_${ASC_KEY_ID}.p8 file in Notepad, copy everything, and paste it as the secret again."
+            exit 1
+          fi
+          echo "App Store Connect key looks good."
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
       # The archive is built unsigned on purpose. Apple signs it in the next step with your team's cloud distribution
