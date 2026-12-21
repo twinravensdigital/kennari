@@ -42,7 +42,6 @@ jobs:
     env:
       BUILD_NUMBER: ${{ github.run_number }}
       APP_VERSION: ${{ inputs.version }}
-      ARCHIVE: ${{ runner.temp }}/Kennari.xcarchive
     steps:
       - uses: actions/checkout@v5
 
@@ -60,6 +59,7 @@ jobs:
           done
           if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing (see the notes at the top of ios-release.yml)"; exit 1; fi
           if ! echo "$APP_VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then echo "::error::Version must look like 1.0 or 1.0.1"; exit 1; fi
+          echo "ARCHIVE=$RUNNER_TEMP/Kennari.xcarchive" >> "$GITHUB_ENV"
 
       - name: Show Xcode and make sure the iOS platform is installed
         run: |
